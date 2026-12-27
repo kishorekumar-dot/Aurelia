@@ -65,6 +65,14 @@ export default function StudentSubmit() {
       setError('Please sign in again before uploading.');
       return;
     }
+    if (teams.length === 0) {
+      setError('Your lecturer has not added you to a team yet.');
+      return;
+    }
+    if (!teamId) {
+      setError('Select the team this report belongs to.');
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -149,6 +157,10 @@ export default function StudentSubmit() {
             <div className="text-sm font-medium">{selectedFile ? selectedFile.name : 'Drop or choose a PDF / DOCX file'}</div>
             <div className="text-xs text-white/45 mt-1">Maximum size 25 MB</div>
           </div>
+
+          {teams.length === 0 && (
+            <p className="text-xs text-amber-200">Your lecturer has not added you to a team yet. Ask them to add you before uploading.</p>
+          )}
 
           {teams.length > 0 && (
             <div>

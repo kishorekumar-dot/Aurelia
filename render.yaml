@@ -52,6 +52,9 @@ services:
       # Administrator bootstrap. Set ADMIN_PASSWORD in the Render dashboard.
       - key: ADMIN_EMAIL
         value: admin@university.edu
+      # Google sign-in. Paste the OAuth client ID from Google Cloud.
+      - key: GOOGLE_CLIENT_ID
+        sync: false
 
       # ── CORS: Vercel frontend ─────────────────────────────────────────
       - key: CORS_EXTRA_ORIGINS

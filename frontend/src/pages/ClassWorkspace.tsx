@@ -20,6 +20,7 @@ interface TeamDocument {
   version: number;
   student_name: string;
   uploaded_at: string;
+  document_id?: number | null;
   review_id?: number | null;
   review_status?: string | null;
   is_published?: boolean;
@@ -36,6 +37,7 @@ export default function ClassWorkspace() {
   const [directory, setDirectory] = useState<DirectoryStudent[]>([]);
   const [documents, setDocuments] = useState<TeamDocument[]>([]);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [studentQuery, setStudentQuery] = useState('');
 
   const loadClass = async () => {
     if (!classId) return;
@@ -96,6 +98,18 @@ export default function ClassWorkspace() {
     }
   };
 
+  const openDocument = async (documentId: number | null | undefined, filename: string) => {
+    if (!documentId) {
+      setError('This upload has no stored file.');
+      return;
+    }
+    try {
+      await api.downloadDocument(documentId, filename);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not open the document.');
+    }
+  };
+
   const evaluate = async (submissionId: number) => {
     if (!teamId) return;
     setBusyId(submissionId);
@@ -132,10 +146,17 @@ export default function ClassWorkspace() {
             <section className="rounded-xl border border-white/10 p-5 space-y-3">
               <h2 className="text-sm uppercase tracking-wider text-white/50">Sample template</h2>
               <p className="text-sm text-white/70">{detail.template_filename || 'No template uploaded yet.'}</p>
-              <label className="btn btn-ghost inline-flex cursor-pointer text-xs">
-                Upload template
-                <input type="file" accept=".pdf,.docx" className="hidden" onChange={(e) => void uploadTemplate(e.target.files?.[0])} />
-              </label>
+              <div className="flex flex-wrap gap-2">
+                <label className="btn btn-ghost inline-flex cursor-pointer text-xs">
+                  Upload template
+                  <input type="file" accept=".pdf,.docx" className="hidden" onChange={(e) => void uploadTemplate(e.target.files?.[0])} />
+                </label>
+                {detail.template_id && detail.template_filename && (
+                  <button type="button" className="btn btn-ghost text-xs" onClick={() => void openDocument(detail.template_id, detail.template_filename || 'template')}>
+                    View template
+                  </button>
+                )}
+              </div>
             </section>
 
             <section className="rounded-xl border border-white/10 p-5 space-y-4">
@@ -171,11 +192,24 @@ export default function ClassWorkspace() {
                 <div key={member.student_id} className="text-sm">{member.student_name} · {member.student_email}</div>
               ))}
               <div className="pt-3 border-t border-white/10 space-y-2">
-                {directory.filter((student) => !student.is_member).slice(0, 8).map((student) => (
-                  <button key={student.id} type="button" onClick={() => void addStudent(student.id)} className="block text-left text-xs text-white/70 hover:text-white">
-                    + {student.full_name} ({student.email})
-                  </button>
-                ))}
+                <input
+                  value={studentQuery}
+                  onChange={(e) => setStudentQuery(e.target.value)}
+                  placeholder="Search students to add"
+                  className="w-full h-9 px-3 rounded-md bg-white/[0.04] border border-white/15 text-xs"
+                />
+                {directory
+                  .filter((student) => !student.is_member)
+                  .filter((student) => {
+                    const q = studentQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return `${student.full_name} ${student.email}`.toLowerCase().includes(q);
+                  })
+                  .map((student) => (
+                    <button key={student.id} type="button" onClick={() => void addStudent(student.id)} className="block text-left text-xs text-white/70 hover:text-white">
+                      + {student.full_name} ({student.email})
+                    </button>
+                  ))}
               </div>
             </section>
 
@@ -191,6 +225,10 @@ export default function ClassWorkspace() {
                       <div className="text-sm">{doc.title}</div>
                       <div className="text-xs text-white/45">{doc.student_name} · {doc.filename} · v{doc.version}</div>
                     </div>
+                    <div className="flex items-center gap-2">
+                    <button type="button" className="btn btn-ghost text-xs" onClick={() => void openDocument(doc.document_id, doc.filename)}>
+                      View document
+                    </button>
                     {doc.review_id && (evaluated || doc.is_published) ? (
                       <Link to={`/reviews/${doc.review_id}`} className="btn btn-ghost text-xs">View evaluation</Link>
                     ) : (
@@ -198,6 +236,7 @@ export default function ClassWorkspace() {
                         {analysing || busyId === doc.id ? 'Evaluating...' : 'Evaluate'}
                       </button>
                     )}
+                    </div>
                   </div>
                 );
               })}

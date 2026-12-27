@@ -76,7 +76,7 @@ export default function Research() {
             <li>Complex multi-column PDFs can confuse reading order.</li>
             <li>Mathematical proofs are checked for structure more than formal correctness.</li>
             <li>Current rule packs are tuned for English academic conventions.</li>
-            <li>The public demo on this site is a text preview. It is not the full document pipeline.</li>
+            <li>The public demo video shows the class workflow. Full evaluation runs after a lecturer signs in.</li>
           </ul>
         </section>
       </div>

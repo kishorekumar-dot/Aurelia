@@ -349,7 +349,7 @@ def compute_scores(
 def _content_analyzer(document: DocumentModel, ctx: Dict[str, Any]):
     from app.services.analyzers.project_understanding import analyze_project_understanding
     summary = analyze_project_understanding(document)
-    ctx["project_summary"] = summary.model_dump()
+    ctx["project_summary"] = summary.model_dump() if summary is not None else None
     return None  # the project summary is not itself a finding
 
 

@@ -89,7 +89,23 @@ def extract_document_summary(document: DocumentModel) -> ProjectSummarySchema:
     method rather than an empty interpretation.
     """
     lines = [line.strip() for line in (document.full_text or "").splitlines() if line.strip()]
-    title = next((element.text.strip() for element in document.elements if element.type == "heading" and element.text), None) or (lines[0] if lines else "Untitled document")
+    section_names = {
+        "abstract", "introduction", "related work", "methodology", "method", "methods",
+        "results", "conclusion", "conclusions", "references", "acknowledgement", "acknowledgment",
+    }
+    title = None
+    for line in lines[:8]:
+        lowered = line.lower().strip(" .:")
+        if lowered in section_names or lowered[:2].rstrip(".").isdigit():
+            continue
+        if 8 <= len(line) <= 180:
+            title = line
+            break
+    if not title:
+        title = next(
+            (element.text.strip() for element in document.elements if element.type == "heading" and element.text and element.text.strip().lower() not in section_names),
+            None,
+        ) or (lines[0] if lines else "Untitled document")
     abstract = _section_text(document, ("abstract",))
     method = _section_text(document, ("methodology", "method", "methods", "proposed method", "system design"))
     conclusion = _section_text(document, ("conclusion", "conclusions"))

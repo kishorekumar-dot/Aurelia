@@ -8,7 +8,7 @@ export default function Demo() {
         <PageIntro
           kicker="Demo video"
           title="How a class review works"
-          lede="The video follows the real workflow: create a class, add teams, upload the sample template, view the uploaded document, then click Evaluate."
+          lede="This recording follows the real workflow: create a class, add a team, upload the sample template, view the uploaded document, then click Evaluate."
         />
         <PipelineVideoDemo />
       </div>

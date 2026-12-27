@@ -27,7 +27,10 @@ export default function Login() {
   const [isExpanding, setIsExpanding] = useState(false);
   const [googleReady, setGoogleReady] = useState(false);
   const [googleNote, setGoogleNote] = useState<string | null>(null);
+  const [googleRole, setGoogleRole] = useState<'student' | 'lecturer'>('student');
   const googleButtonRef = useRef<HTMLDivElement | null>(null);
+  const googleRoleRef = useRef(googleRole);
+  googleRoleRef.current = googleRole;
 
   const executeLoginSuccess = (
     userData: {
@@ -80,7 +83,7 @@ export default function Login() {
     setError(null);
     setLoading(true);
     try {
-      const data = await api.loginWithGoogle(credential, 'student');
+      const data = await api.loginWithGoogle(credential, googleRoleRef.current);
       executeLoginSuccess(
         {
           id: data.user.id,
@@ -228,12 +231,31 @@ export default function Login() {
               or
               <span className="h-px flex-1 bg-white/10" />
             </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setGoogleRole('student')}
+                className={`h-9 rounded-md border text-xs ${googleRole === 'student' ? 'border-white/40 bg-white/10 text-white' : 'border-white/10 text-white/55'}`}
+              >
+                Student
+              </button>
+              <button
+                type="button"
+                onClick={() => setGoogleRole('lecturer')}
+                className={`h-9 rounded-md border text-xs ${googleRole === 'lecturer' ? 'border-white/40 bg-white/10 text-white' : 'border-white/10 text-white/55'}`}
+              >
+                Lecturer
+              </button>
+            </div>
+            <p className="text-[11px] text-white/40 text-center">
+              Used only when this Google account is new. Lecturers still wait for administrator approval.
+            </p>
             <div ref={googleButtonRef} className={`flex justify-center ${googleReady ? 'min-h-[40px]' : 'hidden'}`} />
             {!googleReady && (
               <button
                 type="button"
                 className="w-full h-11 rounded-md border border-white/20 bg-white text-black text-xs font-semibold flex items-center justify-center gap-2"
-                onClick={() => setGoogleNote('Sign in with Google is ready. Add the Google client ID in the server settings to open the Google account chooser.')}
+                onClick={() => setGoogleNote('Google sign-in needs a Google client ID in the server settings before the account chooser can open.')}
               >
                 <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
                   <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3.1l5.7-5.7C34.2 6.1 29.4 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.5-.4-3.5z"/>

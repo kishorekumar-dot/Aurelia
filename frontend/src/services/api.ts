@@ -670,6 +670,7 @@ export const api = {
       version: number;
       student_name: string;
       uploaded_at: string;
+      document_id?: number | null;
       review_id?: number | null;
       review_status?: string | null;
       is_published?: boolean;
@@ -712,6 +713,22 @@ export const api = {
       `/classes/teams/${teamId}/submissions/${submissionId}/evaluate`,
       { method: "POST" },
     ),
+  downloadDocument: async (documentId: number, filename: string) => {
+    const token = localStorage.getItem(TOKEN_KEY);
+    const res = await fetch(`${API_BASE}/documents/${documentId}/download`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      throw new ApiError(`Could not open ${filename}.`, res.status);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+  },
 
   // ── Health ──────────────────────────────────────────────────────────────
   health: () => fetchApi<{ status: string }>("/health"),

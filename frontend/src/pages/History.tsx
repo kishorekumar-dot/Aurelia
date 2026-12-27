@@ -87,14 +87,14 @@ export default function History() {
         <div className="border-b border-white/10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <div className="badge mb-2">
-              <span>Historical Repositories</span>
+              <span>Past evaluations</span>
             </div>
             <h1 className="text-3xl md:text-4xl font-medium text-white tracking-tight">
-              Archival Review Ledger
+              History
             </h1>
           </div>
           <div className="text-xs text-[#9a9a9a] font-mono">
-            Audit Trails · {reviews.length} Total Records
+            {reviews.length} evaluation{reviews.length === 1 ? '' : 's'}
           </div>
         </div>
 
@@ -102,7 +102,7 @@ export default function History() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mounted-document-subtle p-4">
           <input
             type="text"
-            placeholder="Search folio ID, manuscript title, or candidate..."
+            placeholder="Search by title or student..."
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);

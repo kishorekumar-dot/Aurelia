@@ -254,7 +254,7 @@ export default function Report() {
                 </span>
               ) : (
                 <span className="text-[10px] px-2.5 py-0.5 rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 uppercase tracking-wider font-mono">
-                  FACULTY AUDIT ACTIVE
+                  Not published
                 </span>
               )}
             </div>
@@ -262,7 +262,7 @@ export default function Report() {
               {reviewMeta.title}
             </h1>
             <p className="text-xs text-[#9a9a9a] mt-1.5 font-mono">
-              Candidate: <span className="text-white">{reviewMeta.student_name}</span>
+              Student: <span className="text-white">{reviewMeta.student_name}</span>
             </p>
           </div>
 
@@ -271,7 +271,7 @@ export default function Report() {
               to="/dashboard"
               className="px-4 py-2.5 border border-white/15 text-xs font-headline tracking-[0.16em] uppercase text-[#9A9BA8] hover:text-white hover:border-white/40 transition-colors"
             >
-              ← Desk
+              ← Classes
             </Link>
 
             <button
