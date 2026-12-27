@@ -102,9 +102,12 @@ def analyze_structure(
             pages = int(source)
             break
     if pages:
+        page_word = "page" if pages == 1 else "pages"
+        min_word = "page" if int(min_pages or 0) == 1 else "pages"
+        max_word = "page" if int(max_pages or 0) == 1 else "pages"
         if min_pages and pages < int(min_pages):
             findings.append({
-                "claim": f"Document length ({pages} pages) is below the required minimum of {min_pages} pages.",
+                "claim": f"Document length ({pages} {page_word}) is below the required minimum of {min_pages} {min_word}.",
                 "category": "STRUCTURAL",
                 "severity": "MAJOR",
                 "location": {"section": "Whole document"},
@@ -113,12 +116,12 @@ def analyze_structure(
                 "authority": "AUTOMATIC",
                 "method": "document_parser",
                 "confidence": 1.0,
-                "recommendation": f"Expand the document to at least {min_pages} pages.",
-                "quote": f"Detected document length: {pages} pages.",
+                "recommendation": f"Expand the document to at least {min_pages} {min_word}.",
+                "quote": f"Detected document length: {pages} {page_word}.",
             })
         if max_pages and pages > int(max_pages):
             findings.append({
-                "claim": f"Document length ({pages} pages) exceeds the permitted maximum of {max_pages} pages.",
+                "claim": f"Document length ({pages} {page_word}) exceeds the permitted maximum of {max_pages} {max_word}.",
                 "category": "STRUCTURAL",
                 "severity": "MINOR",
                 "location": {"section": "Whole document"},
@@ -127,8 +130,8 @@ def analyze_structure(
                 "authority": "AUTOMATIC",
                 "method": "document_parser",
                 "confidence": 1.0,
-                "recommendation": f"Reduce the document to at most {max_pages} pages.",
-                "quote": f"Detected document length: {pages} pages.",
+                "recommendation": f"Reduce the document to at most {max_pages} {max_word}.",
+                "quote": f"Detected document length: {pages} {page_word}.",
             })
 
     return findings

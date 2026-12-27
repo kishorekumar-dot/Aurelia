@@ -231,6 +231,7 @@ export default function Login() {
               or
               <span className="h-px flex-1 bg-white/10" />
             </div>
+            <p className="text-[11px] text-white/45 text-center">New Google account</p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -248,7 +249,7 @@ export default function Login() {
               </button>
             </div>
             <p className="text-[11px] text-white/40 text-center">
-              Used only when this Google account is new. Lecturers still wait for administrator approval.
+              This choice is used only when the Google account is new. Lecturers still wait for administrator approval.
             </p>
             <div ref={googleButtonRef} className={`flex justify-center ${googleReady ? 'min-h-[40px]' : 'hidden'}`} />
             {!googleReady && (

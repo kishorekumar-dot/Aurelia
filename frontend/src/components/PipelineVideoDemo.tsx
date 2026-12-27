@@ -10,9 +10,7 @@ export function PipelineVideoDemo() {
         controls
         playsInline
         preload="metadata"
-        onLoadedMetadata={(event) => {
-          if (event.currentTarget.currentTime < 1) event.currentTarget.currentTime = 8;
-        }}
+        poster="/demo-poster.jpg"
       >
         <source src="/upload-and-evaluate.webm" type="video/webm" />
         Your browser cannot play this video.

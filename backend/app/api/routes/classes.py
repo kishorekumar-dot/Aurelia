@@ -11,7 +11,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Up
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_lecturer, get_current_user
+from app.api.deps import get_current_lecturer
 from app.core.sanitizer import plain_text, sanitize_text, validate_uploaded_file
 from app.database.database import get_db
 from app.database.models import AcademicClass, Document, ProjectGroup, Review, Submission, User
@@ -88,12 +88,10 @@ def create_class(
 
 @router.get("")
 def list_classes(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_lecturer),
     db: Session = Depends(get_db),
 ):
     role = (current_user.role or "").lower()
-    if role == "student":
-        raise HTTPException(status_code=403, detail="Students open their team from the student workspace.")
     query = db.query(AcademicClass)
     if role != "admin":
         query = query.filter(AcademicClass.lecturer_id == current_user.id)

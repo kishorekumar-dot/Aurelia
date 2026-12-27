@@ -209,14 +209,11 @@ export default function AdminDashboard() {
         {/* Top Header */}
         <div className="border-b border-white/10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div className="badge mb-2">
-              <span className="text-[#6EC8FF]">System Administration</span>
-            </div>
             <h1 className="text-3xl md:text-4xl font-medium text-white tracking-tight">
-              Administrative Control Desk
+              Lecturer approvals
             </h1>
-            <p className="text-xs text-[#8A8B98] mt-1 font-mono">
-              Faculty Access Control · College Enrollment · Multi-Tenant Governance
+            <p className="text-sm text-white/55 mt-2">
+              New lecturer accounts stay inactive until you approve them.
             </p>
           </div>
 
