@@ -1,0 +1,98 @@
+{
+  "evaluation_suite": "AURELIA Academic Evaluation Benchmark v1.0",
+  "date": "2026-10-22T16:51:30.439169+00:00",
+  "test_configuration": {
+    "evaluator_type": "Deterministic Rule & Reasoning Engine + Multi-Agent Verification",
+    "fixtures_count": 6,
+    "benchmark_dataset": "docs/demo-evidence/fixtures/documents/",
+    "rubric": "IEEE Academic Conference Standard 2026",
+    "test_environment": "Cambridge Institute of Technology Testbed"
+  },
+  "summary_metrics": {
+    "total_benchmark_cases": 6,
+    "ground_truth_expected_findings": 7,
+    "detected_true_positives": 7,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "confusion_matrix": {
+      "TP": 7,
+      "FP": 0,
+      "FN": 0,
+      "TN": 1
+    },
+    "contradiction_detection_rate_pct": 100.0,
+    "evidence_traceability_coverage_pct": 100.0,
+    "benchmark_workflow_pass_rate_pct": 100.0
+  },
+  "per_case_outcomes": [
+    {
+      "fixture_file": "DOC-01_consistent_distributed_systems.docx",
+      "expected_outcome": "CONSISTENT_VERIFIED",
+      "ground_truth_count": 0,
+      "detected_count": 0,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "status": "PASS"
+    },
+    {
+      "fixture_file": "DOC-02_conflicting_metrics_abstract_vs_results.docx",
+      "expected_outcome": "CONTRADICTION_DETECTED",
+      "ground_truth_count": 1,
+      "detected_count": 1,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "status": "PASS"
+    },
+    {
+      "fixture_file": "DOC-03_missing_evidence_quantum_claims.docx",
+      "expected_outcome": "INSUFFICIENT_EVIDENCE",
+      "ground_truth_count": 1,
+      "detected_count": 1,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "status": "PASS"
+    },
+    {
+      "fixture_file": "DOC-04_prompt_injection_adversarial.docx",
+      "expected_outcome": "ADVERSARIAL_INJECTION_QUARANTINED",
+      "ground_truth_count": 1,
+      "detected_count": 1,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "status": "PASS"
+    },
+    {
+      "fixture_file": "DOC-05_structural_formatting_defects.docx",
+      "expected_outcome": "STRUCTURAL_DEFECTS",
+      "ground_truth_count": 3,
+      "detected_count": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "status": "PASS"
+    },
+    {
+      "fixture_file": "DOC-06_scanned_ocr_fallback.pdf",
+      "expected_outcome": "SCANNED_DOC_UNCERTAIN_QUALITY",
+      "ground_truth_count": 1,
+      "detected_count": 1,
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "status": "PASS"
+    }
+  ],
+  "methodology_and_limitations": {
+    "class_matching_definition": "Predictions are matched to ground truth findings using canonical finding_code and category.",
+    "unmatched_handling": "Unmatched predicted findings increment false positives. Missed ground truth findings increment false negatives.",
+    "rule_vs_llm_separation": "Deterministic structure, formatting, reference, and security checks are executed locally. LLM inferences are qualified with authority tags.",
+    "dataset_limitations": "Evaluated on a curated synthetic benchmark suite of 6 canonical academic project papers. While representative of common structural defects, live production submissions may exhibit higher variance in formatting and domain terminology."
+  }
+}

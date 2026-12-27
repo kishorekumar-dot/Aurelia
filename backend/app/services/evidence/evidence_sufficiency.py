@@ -28,7 +28,7 @@ def evaluate_evidence_sufficiency(
     - INSUFFICIENT: missing excerpts, low confidence (< 0.70), or location unavailable for specific claims.
     - CONTRADICTED: direct contradiction detected in observations.
     """
-    if contradicted:
+    if contradicted or finding.get("span_verified") is False:
         return FindingStatus.CONTRADICTED.value
 
     all_evidence = (document_evidence or []) + (external_evidence or [])
@@ -53,6 +53,17 @@ def evaluate_evidence_sufficiency(
     # If deterministic check
     method = finding.get("method", "")
     category = finding.get("category", "").upper()
+    if finding.get("quote") and finding.get("span_verified") is False:
+        return FindingStatus.CONTRADICTED.value
+    if (
+        finding.get("quote")
+        and finding.get("span_verified") is not True
+        and method not in ("document_parser", "deterministic", "regex", "font_checker")
+        and category not in ("FORMATTING", "STRUCTURE", "STRUCTURAL", "CONTENT_COMPLETENESS",
+                             "TABLE_COMPLIANCE", "FIGURE_COMPLIANCE", "REFERENCE_COMPLIANCE")
+    ):
+        return FindingStatus.INSUFFICIENT.value
+
     if method in ("document_parser", "deterministic", "regex", "font_checker") or category in ("FORMATTING", "STRUCTURE"):
         if min_confidence >= 0.90:
             return FindingStatus.VERIFIED.value

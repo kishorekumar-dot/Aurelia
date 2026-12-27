@@ -1,161 +1,189 @@
-// src/pages/StudentSubmit.tsx
-import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { AureliaHeader } from '../components/AureliaHeader';
-import { getActiveReview, submitRevision } from '../utils/storage';
+import { FeedbackStatusBadge } from '../components/ui/StatusBadge';
 import { api } from '../services/api';
+import type { StudentSubmissionRow } from '../types';
+import { getAuthUser } from '../utils/auth';
+import { titleFromFilename, validateReportFile } from '../utils/fileValidation';
+
+const NEW_PROJECT = 'new';
 
 export default function StudentSubmit() {
   const navigate = useNavigate();
-  const currentReview = getActiveReview();
-  const nextVersion = currentReview.version + 1;
-
+  const [searchParams] = useSearchParams();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [changelog, setChangelog] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [successNotice, setSuccessNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [submissions, setSubmissions] = useState<StudentSubmissionRow[]>([]);
+  const [target, setTarget] = useState<string>(searchParams.get('resubmit') || NEW_PROJECT);
+  const [teams, setTeams] = useState<{ id: number; name: string }[]>([]);
+  const [teamId, setTeamId] = useState<string>('');
+
+  useEffect(() => {
+    const studentId = getAuthUser()?.id;
+    if (!studentId) return;
+    api.getStudentSubmissions(Number(studentId))
+      .then((data) => setSubmissions(data.submissions || []))
+      .catch(() => setSubmissions([]));
+    api.getGroups()
+      .then((rows) => {
+        setTeams(rows.map((row) => ({ id: row.id, name: row.name })));
+        if (rows.length === 1) setTeamId(String(rows[0].id));
+      })
+      .catch(() => setTeams([]));
+  }, []);
+
+  const projects = useMemo(
+    () => submissions.filter((row) => row.is_latest_version && row.review_id > 0),
+    [submissions],
+  );
+  const revising = projects.find((row) => String(row.review_id) === target) || null;
+
+  const applyFile = (file: File | null) => {
+    const problem = validateReportFile(file);
+    if (problem) {
+      setError(problem);
+      setSelectedFile(null);
+      return;
+    }
+    setError(null);
+    setSelectedFile(file);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedFile) {
-      setError('Please select or drop your manuscript document file (PDF or DOCX).');
+    const problem = validateReportFile(selectedFile);
+    if (problem || !selectedFile) {
+      setError(problem);
       return;
     }
+    const studentId = getAuthUser()?.id;
+    if (!studentId) {
+      setError('Please sign in again before uploading.');
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
-
     try {
-      // 1. Upload manuscript file to backend
-      const uploadedDoc = await api.uploadDocument(selectedFile, "STUDENT_PAPER");
-
-      // 2. Initiate pipeline review
-      const reviewResult = await api.createReview(
-        uploadedDoc.id,
-        currentReview.title || selectedFile.name.replace(/\.[^/.]+$/, ''),
-        currentReview.author || 'Student Candidate'
+      const result = await api.submitRevision(
+        Number(studentId),
+        selectedFile,
+        revising ? revising.title : titleFromFilename(selectedFile.name),
+        changelog.trim() || undefined,
+        revising ? revising.review_id : undefined,
+        teamId ? Number(teamId) : undefined,
       );
-
-      // 3. Keep local storage in sync
-      submitRevision(selectedFile.name, changelog || 'Revision submitted with updated formatting and citations.');
-
-      setIsSubmitting(false);
-      setSuccessNotice(true);
-
-      setTimeout(() => {
-        if (reviewResult && reviewResult.id) {
-          navigate(`/reviews/${reviewResult.id}/live`);
-        } else {
-          navigate('/student');
-        }
-      }, 1200);
+      setNotice(
+        `${result.title} · version ${result.version} received. Feedback will appear once your lecturer publishes it.`,
+      );
+      setTimeout(() => navigate('/student'), 1200);
     } catch (err: unknown) {
       setIsSubmitting(false);
-      const msg = err instanceof Error ? err.message : 'Failed to submit document to review engine';
-      setError(msg);
+      setError(err instanceof Error ? err.message : 'Upload failed.');
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#050508] text-[#E8E8EE] flex flex-col font-body">
+    <div className="min-h-screen bg-black text-white flex flex-col font-sans">
+      <div className="grain" aria-hidden="true" />
       <AureliaHeader />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-6 pt-28 pb-20 space-y-8">
-        {/* Navigation Breadcrumb */}
-        <div className="flex items-center gap-2 font-mono text-xs text-[#8A8B98]">
-          <Link to="/student" className="hover:text-white transition-colors">
-            ← Student Desk
-          </Link>
+      <main className="flex-1 max-w-3xl w-full mx-auto px-6 pt-24 pb-20 space-y-8 relative z-10">
+        <div className="flex items-center gap-2 text-xs text-white/45">
+          <Link to="/student" className="hover:text-white">← Dashboard</Link>
           <span>/</span>
-          <span className="text-[#F5A623]">Submit Manuscript Revision v{nextVersion}.0</span>
+          <span className="text-white">{revising ? 'Submit revision' : 'Submit report'}</span>
         </div>
 
-        {/* Page Title */}
-        <div className="border-b border-[rgba(245,166,35,0.18)] pb-6">
-          <span className="font-mono text-xs text-[#F5A623] tracking-[0.24em] uppercase block mb-1">
-            Student Submission Portal · Revision Cycle
-          </span>
-          <h1 className="font-headline text-3xl md:text-4xl font-light text-white tracking-wide">
-            Upload Corrected Report (Version {nextVersion}.0)
+        <div>
+          <h1 className="text-3xl font-medium tracking-tight">
+            {revising ? `Submit version ${revising.version + 1} of ${revising.title}` : 'Upload your report'}
           </h1>
-          <p className="text-xs font-mono text-[#8A8B98] mt-1.5">
-            Project: {currentReview.title}
-          </p>
+          <p className="text-sm text-white/55 mt-2">Choose a PDF or DOCX file. Your lecturer will evaluate it after you upload. A changelog is optional.</p>
         </div>
 
-        {/* Submission Form */}
-        <form onSubmit={handleSubmit} className="mounted-document p-8 md:p-10 space-y-8">
-          
-          {/* File Upload Drop Area */}
-          <div>
-            <label className="block font-headline text-xs tracking-[0.18em] text-[#8A8B98] uppercase mb-2">
-              Manuscript Document File (.pdf or .docx)
-            </label>
-            <div className="border border-dashed border-[rgba(245,166,35,0.3)] hover:border-[#F5A623] p-10 text-center transition-colors bg-[#070814] relative rounded-none cursor-pointer">
-              <input
-                type="file"
-                accept=".pdf,.docx,.doc"
-                onChange={(e) => {
-                  if (e.target.files?.[0]) {
-                    setSelectedFile(e.target.files[0]);
-                    setError(null);
-                  }
-                }}
-                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-              />
-              <div className="w-12 h-12 rounded-full border border-[rgba(245,166,35,0.4)] flex items-center justify-center mx-auto mb-3">
-                <span className="text-xl text-[#F5A623]">↑</span>
-              </div>
-              <div className="font-mono text-sm text-[#F5A623] tracking-wider mb-1 font-medium">
-                {selectedFile ? `READY: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)` : 'CLICK OR DRAG REVISED PDF / DOCX HERE'}
-              </div>
-              <div className="font-mono text-[0.68rem] text-[#6A6B78]">
-                Real document ingestion · Automatic pipeline analysis triggers on submission
-              </div>
-            </div>
-          </div>
-
-          {/* Revision Changelog Notes */}
-          <div>
-            <label className="block font-headline text-xs tracking-[0.18em] text-[#8A8B98] uppercase mb-1.5">
-              Author Correction Notes / Response to Faculty Guidance
-            </label>
-            <textarea
-              rows={4}
-              required
-              placeholder="Detail specific modifications made in this version (e.g. Added Figure 7 caption, added IEEE citation to bibliography, inserted dataset DOI link)..."
-              value={changelog}
-              onChange={(e) => setChangelog(e.target.value)}
-              className="w-full bg-[#070814] border border-white/10 px-4 py-3 text-xs text-white focus:outline-none focus:border-[#F5A623] font-body leading-relaxed"
-            />
-          </div>
-
-          {/* Supervisor Notification Notice */}
-          <div className="p-4 bg-[#070814] border border-white/10 font-mono text-xs text-[#A4A5B6] space-y-1">
-            <div className="text-[#F5A623] uppercase tracking-wider text-[0.68rem]">
-              Automated Notification Protocol
-            </div>
-            <p>
-              Submitting will automatically upload your manuscript to the Aurelia analysis engine and notify supervisor <span className="text-white">Dr. Evelyn Chen</span> that Version {nextVersion}.0 is ready for evaluation.
-            </p>
-          </div>
-
-          {error && (
-            <div className="p-3 border border-red-500/30 bg-red-500/10 font-mono text-xs text-red-400">
-              {error}
+        <form onSubmit={handleSubmit} className="rounded-xl border border-white/15 bg-black/70 p-8 space-y-6">
+          {projects.length > 0 && (
+            <div className="space-y-2">
+              <label htmlFor="submission-target" className="block text-xs uppercase tracking-wider text-white/50">
+                This upload is
+              </label>
+              <select
+                id="submission-target"
+                value={revising ? target : NEW_PROJECT}
+                onChange={(e) => setTarget(e.target.value)}
+                className="w-full bg-white/[0.03] border border-white/15 rounded-lg p-3 text-sm text-white"
+              >
+                <option value={NEW_PROJECT} className="bg-black">A new report (starts at version 1)</option>
+                {projects.map((row) => (
+                  <option key={row.review_id} value={String(row.review_id)} className="bg-black">
+                    A revision of "{row.title}" (becomes v{row.version + 1})
+                  </option>
+                ))}
+              </select>
+              {revising && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-white/55">
+                  <span>Current version v{revising.version}:</span>
+                  <FeedbackStatusBadge status={revising.feedback_status} />
+                  <span>
+                    {revising.feedback_status === 'PUBLISHED'
+                      ? 'Its published feedback stays attached to that version.'
+                      : 'Your lecturer has not published feedback for it yet.'}
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
-          {/* Submit Button */}
-          <div className="pt-2">
-            <button
-              type="submit"
-              disabled={isSubmitting || successNotice}
-              className="w-full btn-terracotta py-3.5 text-xs tracking-[0.22em] uppercase font-semibold cursor-pointer"
-            >
-              {isSubmitting ? 'Transmitting & Analyzing...' : successNotice ? '✓ Revision Registered!' : `Transmit Version ${nextVersion}.0 for Faculty Review`}
-            </button>
+          <div className="border border-dashed border-white/20 hover:border-white/50 p-10 text-center relative rounded-lg">
+            <input
+              type="file"
+              accept=".pdf,.docx"
+              onChange={(e) => applyFile(e.target.files?.[0] || null)}
+              className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+            />
+            <div className="text-sm font-medium">{selectedFile ? selectedFile.name : 'Drop or choose a PDF / DOCX file'}</div>
+            <div className="text-xs text-white/45 mt-1">Maximum size 25 MB</div>
           </div>
+
+          {teams.length > 0 && (
+            <div>
+              <label htmlFor="team-select" className="block text-xs uppercase tracking-wider text-white/50 mb-1.5">Team</label>
+              <select
+                id="team-select"
+                value={teamId}
+                onChange={(e) => setTeamId(e.target.value)}
+                className="w-full bg-white/[0.03] border border-white/15 rounded-lg p-3 text-sm text-white"
+              >
+                <option value="">Select your team</option>
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id}>{team.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs uppercase tracking-wider text-white/50 mb-1.5">Changelog (optional)</label>
+            <textarea
+              rows={3}
+              value={changelog}
+              onChange={(e) => setChangelog(e.target.value)}
+              placeholder={revising ? 'What did you change in response to the feedback?' : 'What changed in this version?'}
+              className="w-full bg-white/[0.03] border border-white/15 rounded-lg p-3 text-sm text-white"
+            />
+          </div>
+
+          {error && <div className="p-3 border border-red-500/30 bg-red-500/10 text-xs text-red-300">{error}</div>}
+          {notice && <div className="p-3 border border-emerald-500/30 bg-emerald-500/10 text-xs text-emerald-300">{notice}</div>}
+
+          <button type="submit" disabled={isSubmitting} className="w-full btn btn-solid h-12 text-xs font-semibold uppercase">
+            {isSubmitting ? 'Uploading...' : revising ? `Submit version ${revising.version + 1}` : 'Submit report'}
+          </button>
         </form>
       </main>
     </div>

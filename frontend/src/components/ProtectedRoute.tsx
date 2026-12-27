@@ -3,7 +3,7 @@
 // Redirects unauthenticated users to /login and wrong-role users to their home.
 
 import { Navigate, useLocation } from 'react-router-dom';
-import { isAuthenticated, getUserRole } from '../utils/auth';
+import { isAuthenticated, getUserRole, getApprovalStatus } from '../utils/auth';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -21,10 +21,24 @@ export default function ProtectedRoute({ children, requiredRole }: ProtectedRout
 
   if (requiredRole) {
     const userRole = getUserRole();
-    if (userRole !== requiredRole) {
-      // Redirect to the user's appropriate home instead of showing a blank page
+    const approvalStatus = getApprovalStatus();
+
+    // Pending or rejected lecturers cannot access lecturer workspace
+    if (userRole === 'LECTURER' && approvalStatus !== 'APPROVED') {
+      return <Navigate to="/pending-approval" replace />;
+    }
+
+    if (requiredRole === 'ADMIN' && userRole !== 'ADMIN') {
       const fallback = userRole === 'STUDENT' ? '/student' : '/dashboard';
       return <Navigate to={fallback} replace />;
+    }
+
+    if (requiredRole === 'LECTURER' && userRole !== 'LECTURER' && userRole !== 'ADMIN') {
+      return <Navigate to="/student" replace />;
+    }
+
+    if (requiredRole === 'STUDENT' && userRole !== 'STUDENT' && userRole !== 'ADMIN') {
+      return <Navigate to="/dashboard" replace />;
     }
   }
 

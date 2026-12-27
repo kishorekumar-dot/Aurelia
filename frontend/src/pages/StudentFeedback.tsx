@@ -1,237 +1,154 @@
-// src/pages/StudentFeedback.tsx
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AureliaHeader } from '../components/AureliaHeader';
-import { getActiveReview, type ReviewState } from '../utils/storage';
+import { FeedbackStatusBadge } from '../components/ui/StatusBadge';
+import { api } from '../services/api';
+import type { StudentAwaitingFeedback, StudentFeedbackItem, StudentPublishedFeedback } from '../types';
+import { getAuthUser } from '../utils/auth';
+
+function formatDateTime(value?: string | null): string {
+  if (!value) return 'date unavailable';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function locationText(item: StudentFeedbackItem): string | null {
+  const parts = [
+    item.location_page ? `page ${item.location_page}` : null,
+    item.location_section || null,
+  ].filter(Boolean);
+  if (parts.length) return parts.join(' · ');
+  return typeof item.location === 'string' && item.location !== 'location_unavailable' ? item.location : null;
+}
 
 export default function StudentFeedback() {
-  const [review, setReview] = useState<ReviewState>(getActiveReview());
+  const [feedback, setFeedback] = useState<StudentPublishedFeedback[]>([]);
+  const [awaiting, setAwaiting] = useState<StudentAwaitingFeedback[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setReview(getActiveReview());
+    const studentId = getAuthUser()?.id;
+    if (!studentId) {
+      setLoading(false);
+      setError('Please sign in again.');
+      return;
+    }
+    api.getStudentFeedback(Number(studentId))
+      .then((data) => {
+        setFeedback(data.feedback || []);
+        setAwaiting(data.awaiting || []);
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Could not load feedback.'))
+      .finally(() => setLoading(false));
   }, []);
 
-  // Filter only published or approved findings when published
-  const approvedFeedback = review.findings.filter(f => 
-    review.isPublished && (f.status === 'PUBLISHED' || f.status === 'APPROVED')
-  );
-
-  const handleExportStudentReport = () => {
-    const reportData = {
-      product: "AURELIA Academic Unified Review Engine",
-      report_type: "Official Student Correction Feedback",
-      candidate: review.author,
-      project_title: review.title,
-      supervisor: "Dr. Evelyn Chen",
-      publication_date: review.publishedAt || new Date().toISOString(),
-      version: review.version,
-      required_actions: approvedFeedback.map(f => ({
-        id: f.id,
-        category: f.category,
-        severity: f.severity,
-        location: f.location,
-        issue: f.quote,
-        guideline_rule: f.policy_rule,
-        supervisor_recommendation: f.recommendation,
-        evidence: f.evidence.observation
-      }))
-    };
-
-    const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Aurelia_Feedback_${review.author.replace(' ', '_')}_v${review.version}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
-    <div className="min-h-screen bg-[#050508] text-[#E8E8EE] flex flex-col font-body">
+    <div className="min-h-screen bg-black text-white flex flex-col font-sans">
+      <div className="grain" aria-hidden="true" />
       <AureliaHeader />
-
-      <main className="flex-1 max-w-5xl w-full mx-auto px-6 pt-28 pb-20 space-y-10">
-        
-        {/* Breadcrumb Strip */}
-        <div className="flex items-center gap-2 font-mono text-xs text-[#8A8B98]">
-          <Link to="/student" className="hover:text-white transition-colors">
-            ← Student Desk
-          </Link>
+      <main className="flex-1 max-w-4xl w-full mx-auto px-6 pt-24 pb-20 space-y-8 relative z-10">
+        <div className="flex items-center gap-2 text-xs text-white/45">
+          <Link to="/student" className="hover:text-white">← Dashboard</Link>
           <span>/</span>
-          <span className="text-[#F5A623]">Official Lecturer Feedback</span>
+          <span className="text-white">Feedback</span>
+        </div>
+        <div>
+          <h1 className="text-3xl font-medium tracking-tight">Lecturer feedback</h1>
+          <p className="text-sm text-white/55 mt-2">
+            Every item below was reviewed and approved by your lecturer before being published.
+            Automated analysis is never shown to you directly.
+          </p>
         </div>
 
-        {/* Header Header */}
-        <div className="border-b border-[rgba(245,166,35,0.18)] pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <span className="font-mono text-xs text-[#F5A623] tracking-[0.24em] uppercase block mb-1">
-              Official Academic Assessment · Version {review.version}.0
-            </span>
-            <h1 className="font-headline text-3xl md:text-4xl font-light text-white tracking-wide">
-              Lecturer-Approved Feedback
-            </h1>
-            <p className="text-xs font-mono text-[#8A8B98] mt-1.5">
-              Verified by Supervisor: <span className="text-white">Dr. Evelyn Chen</span> · Published {review.publishedAt || '18 SEP 2026'}
-            </p>
-          </div>
+        {loading && <p className="text-sm text-white/50">Loading feedback...</p>}
+        {error && <p className="text-sm text-red-300">{error}</p>}
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={handleExportStudentReport}
-              className="px-5 py-2.5 border border-white/15 text-xs font-headline tracking-[0.16em] uppercase text-[#9A9BA8] hover:text-white hover:border-white/40 transition-colors"
-            >
-              Export Report JSON
-            </button>
-            <Link
-              to="/student/submit"
-              className="btn-terracotta px-5 py-2.5 text-xs font-headline tracking-[0.16em] uppercase"
-            >
-              Submit Revision →
-            </Link>
-          </div>
-        </div>
-
-        {/* Condition 1: If Feedback is NOT yet published by the lecturer */}
-        {!review.isPublished ? (
-          <div className="mounted-document p-12 text-center space-y-6">
-            <div className="w-16 h-16 rounded-full border border-[rgba(245,166,35,0.4)] flex items-center justify-center mx-auto">
-              <div className="w-4 h-4 rounded-full bg-[#F5A623] animate-pulse" />
-            </div>
-            <div className="space-y-2 max-w-lg mx-auto">
-              <span className="font-mono text-xs text-[#F5A623] tracking-widest uppercase">
-                SUPERVISOR AUDIT IN PROGRESS
-              </span>
-              <h2 className="font-headline text-2xl font-light text-white">
-                Feedback Pending Publication
-              </h2>
-              <p className="text-xs text-[#A4A5B6] font-light leading-relaxed">
-                In strict adherence to <span className="text-[#F5A623]">PRD Principle 3.2</span>, raw AI findings remain private to your supervisor. 
-                Dr. Evelyn Chen is currently reviewing the automated evidence and formulating official guidance.
-              </p>
-            </div>
-            <div className="pt-4 border-t border-white/[0.06] font-mono text-xs text-[#8A8B98]">
-              Submitted Version {review.version}.0 on {review.submissionDate} · Status: Under Lecturer Review
-            </div>
-          </div>
-        ) : (
-          /* Condition 2: Feedback IS published by the lecturer */
-          <div className="space-y-8">
-            
-            {/* Summary Banner */}
-            <div className="mounted-document-subtle p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-2 border-[#22C55E]">
-              <div>
-                <span className="font-mono text-[0.68rem] text-[#22C55E] tracking-widest uppercase block mb-1">
-                  OFFICIAL ACTION PLAN RELEASED
-                </span>
-                <div className="font-headline text-lg font-light text-white">
-                  {approvedFeedback.length} Approved Action Items to Complete for Oral Defense
-                </div>
-              </div>
-              <div className="font-mono text-xs text-[#8A8B98]">
-                Authority: <span className="text-white">Dr. Evelyn Chen</span>
-              </div>
-            </div>
-
-            {/* List of Approved Findings */}
-            <div className="space-y-6">
-              {approvedFeedback.map((item, index) => (
-                <div
-                  key={item.id}
-                  className="mounted-document p-8 space-y-5 relative overflow-hidden"
-                >
-                  {/* Top Header Mark */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
-                    <div className="flex items-center gap-3 font-mono text-xs">
-                      <span className="text-[#F5A623] font-medium">
-                        [{index + 1}] ITEM {item.id}
-                      </span>
-                      <span className="text-[#8A8B98]">·</span>
-                      <span className="text-white uppercase font-headline tracking-wider text-[0.72rem]">
-                        {item.category} COMPLIANCE
-                      </span>
-                      <span className="text-[#8A8B98]">·</span>
-                      <span className="text-[#8A8B98]">{item.citation}</span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className={`font-mono text-[0.65rem] tracking-wider px-2 py-0.5 border ${
-                        item.severity === 'CRITICAL' ? 'border-[#EF4444]/40 text-[#EF4444] bg-[#EF4444]/10' :
-                        item.severity === 'MAJOR' ? 'border-[#F5A623]/40 text-[#F5A623] bg-[#F5A623]/10' :
-                        'border-white/20 text-[#A4A5B6] bg-white/[0.04]'
-                      } uppercase`}>
-                        {item.severity}
-                      </span>
-                      <span className="font-mono text-[0.65rem] px-2 py-0.5 border border-[#22C55E]/40 text-[#22C55E] bg-[#22C55E]/10 uppercase tracking-wider">
-                        APPROVED BY FACULTY
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Document Quotation */}
-                  <div>
-                    <span className="font-headline text-[0.68rem] tracking-[0.16em] text-[#8A8B98] uppercase block mb-1">
-                      Document Excerpt
-                    </span>
-                    <blockquote className="border-l-2 border-[#F5A623] pl-4 py-1 font-mono text-xs text-[#E2E2EC] italic leading-relaxed bg-[#070814]/60 p-2">
-                      "{item.quote}"
-                    </blockquote>
-                  </div>
-
-                  {/* Verified Evidentiary Observation */}
-                  <div className="font-mono text-xs space-y-1">
-                    <span className="text-[#8A8B98] text-[0.68rem] tracking-widest uppercase block">
-                      Evidentiary Basis
-                    </span>
-                    <p className="text-[#A4A5B6] leading-relaxed">
-                      {item.evidence.observation}
-                    </p>
-                  </div>
-
-                  {/* Institutional Rule */}
-                  <div className="p-3 bg-[#080916] border border-white/[0.06] font-mono text-xs flex items-start gap-2">
-                    <span className="text-[#F5A623] font-medium shrink-0">POLICY {item.policy_id}:</span>
-                    <span className="text-[#9A9BA8]">{item.policy_rule}</span>
-                  </div>
-
-                  {/* Lecturer Actionable Recommendation */}
-                  <div className="p-4 bg-[#0A0B1A] border-l-2 border-[#7B6CFF] space-y-1 font-body">
-                    <span className="font-headline text-xs text-[#7B6CFF] tracking-[0.18em] uppercase block font-medium">
-                      Supervisor Required Action
-                    </span>
-                    <p className="text-sm text-white font-light leading-relaxed">
-                      {item.recommendation}
-                    </p>
-                    {item.lecturerComment && (
-                      <div className="pt-2 text-xs font-mono text-[#F5A623]">
-                        Note from Dr. Chen: "{item.lecturerComment}"
-                      </div>
+        {!loading && !error && awaiting.length > 0 && (
+          <section className="rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-5 space-y-3">
+            <h2 className="text-sm font-medium text-amber-200">Awaiting your lecturer</h2>
+            <ul className="space-y-2">
+              {awaiting.map((item) => (
+                <li key={item.review_id} className="flex flex-wrap items-center justify-between gap-3 text-sm">
+                  <span>
+                    {item.title} · Version {item.version}
+                    {item.submitted_at && (
+                      <span className="text-xs text-white/40"> · submitted {formatDateTime(item.submitted_at)}</span>
                     )}
-                  </div>
-                </div>
+                  </span>
+                  <FeedbackStatusBadge status={item.feedback_status} />
+                </li>
               ))}
-            </div>
+            </ul>
+            <p className="text-xs text-white/50">Feedback for these versions will appear here once your lecturer publishes it.</p>
+          </section>
+        )}
 
-            {/* Bottom Resubmit Action Strip */}
-            <div className="mounted-document p-8 flex flex-col sm:flex-row items-center justify-between gap-6 border-t-2 border-[rgba(245,166,35,0.4)]">
-              <div>
-                <h3 className="font-headline text-xl font-light text-white">
-                  Ready to Resubmit Corrections?
-                </h3>
-                <p className="text-xs text-[#8A8B98] font-light mt-1">
-                  Once you apply the required figure, bibliography, or methodological changes, upload Version {review.version + 1}.0.
-                </p>
-              </div>
-
-              <Link
-                to="/student/submit"
-                className="btn-terracotta px-7 py-3 text-xs tracking-[0.2em] uppercase shrink-0"
-              >
-                Upload Revision v{review.version + 1}.0 →
-              </Link>
-            </div>
+        {!loading && !error && feedback.length === 0 && (
+          <div className="rounded-xl border border-white/10 p-10 text-center">
+            <h2 className="text-xl mb-2">No published feedback yet</h2>
+            <p className="text-sm text-white/55">Your lecturer must approve and publish comments before they appear here.</p>
           </div>
         )}
 
+        {feedback.map((review) => (
+          <section key={review.review_id} className="rounded-xl border border-white/10 p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xl">{review.title}</h2>
+                <p className="text-xs text-white/45 mt-1">
+                  Version {review.version} · published {formatDateTime(review.published_at)}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <FeedbackStatusBadge status={review.feedback_status} />
+                {review.is_latest_version ? (
+                  <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded border border-white/15 text-white/70">
+                    Latest version
+                  </span>
+                ) : (
+                  <span className="text-[10px] uppercase tracking-wider px-2 py-1 rounded border border-white/10 text-white/40">
+                    Earlier version · superseded by v{review.superseded_by_version}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {review.lecturer_notes && (
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
+                <p className="text-[10px] uppercase tracking-wider text-white/40 mb-1">Lecturer's note</p>
+                <p className="text-sm text-white/80 whitespace-pre-line">{review.lecturer_notes}</p>
+              </div>
+            )}
+
+            {review.items.length === 0 ? (
+              <p className="text-sm text-white/50">Your lecturer published this review without correction items.</p>
+            ) : (
+              <ul className="space-y-3">
+                {review.items.map((item, index) => {
+                  const where = locationText(item);
+                  return (
+                    <li key={`${review.review_id}-${index}`} className="rounded-lg border border-white/10 p-4">
+                      <p className="text-xs uppercase tracking-wider text-white/40 mb-1">
+                        {item.category} · {item.severity}{where ? ` · ${where}` : ''}
+                      </p>
+                      <p className="text-sm">{item.issue}</p>
+                      {item.recommendation && <p className="text-xs text-white/60 mt-2">{item.recommendation}</p>}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {review.is_latest_version && (
+              <div className="pt-2">
+                <Link to={`/student/submit?resubmit=${review.review_id}`} className="btn btn-ghost inline-flex px-4 py-1.5 text-xs">
+                  Submit corrected report as v{review.version + 1}
+                </Link>
+              </div>
+            )}
+          </section>
+        ))}
       </main>
     </div>
   );

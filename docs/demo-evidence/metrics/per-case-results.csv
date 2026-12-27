@@ -1,0 +1,7 @@
+fixture_file,expected_outcome,ground_truth_count,detected_count,true_positives,false_positives,false_negatives,status
+DOC-01_consistent_distributed_systems.docx,CONSISTENT_VERIFIED,0,0,0,0,0,PASS
+DOC-02_conflicting_metrics_abstract_vs_results.docx,CONTRADICTION_DETECTED,1,1,1,0,0,PASS
+DOC-03_missing_evidence_quantum_claims.docx,INSUFFICIENT_EVIDENCE,1,1,1,0,0,PASS
+DOC-04_prompt_injection_adversarial.docx,ADVERSARIAL_INJECTION_QUARANTINED,1,1,1,0,0,PASS
+DOC-05_structural_formatting_defects.docx,STRUCTURAL_DEFECTS,3,3,3,0,0,PASS
+DOC-06_scanned_ocr_fallback.pdf,SCANNED_DOC_UNCERTAIN_QUALITY,1,1,1,0,0,PASS

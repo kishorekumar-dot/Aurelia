@@ -368,6 +368,16 @@ def test_authority_routing_tiers():
     auth_contrib = determine_authority_level(claim_type=ClaimType.CONTRIBUTION.value, status="SUPPORTED")
     assert auth_contrib == AuthorityLevel.LEVEL_1_LECTURER_REVIEW.value
 
+    # PRD FR-15 claim classes used by the orchestrator.
+    assert determine_authority_level("FORMATTING", "VERIFIED", 1.0) == AuthorityLevel.LEVEL_3_AUTOMATIC.value
+    assert determine_authority_level("FIGURE_COMPLIANCE", "VERIFIED", 1.0) == AuthorityLevel.LEVEL_3_AUTOMATIC.value
+    assert determine_authority_level("REFERENCE_COMPLIANCE", "SUPPORTED", 0.85) == AuthorityLevel.LEVEL_2_QUALIFIED_AI.value
+    assert determine_authority_level("CONTENT_COMPLETENESS", "VERIFIED", 1.0) == AuthorityLevel.LEVEL_3_AUTOMATIC.value
+    assert determine_authority_level("CONTENT_COMPLETENESS", "SUPPORTED", 0.85, deterministic=False) == AuthorityLevel.LEVEL_2_QUALIFIED_AI.value
+    assert determine_authority_level("INNOVATION", "SUPPORTED", 0.99) == AuthorityLevel.LEVEL_1_LECTURER_REVIEW.value
+    assert determine_authority_level("FORMATTING", "INSUFFICIENT", 1.0) == AuthorityLevel.LEVEL_1_LECTURER_REVIEW.value
+    assert determine_authority_level("FORMATTING", "CONTRADICTED", 1.0) == AuthorityLevel.LEVEL_1_LECTURER_REVIEW.value
+
 
 # ==============================================================================
 # 13. Safe Failure (REVIEW_REQUIRED, Never Fabricate)

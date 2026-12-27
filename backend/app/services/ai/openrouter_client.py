@@ -13,6 +13,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.core.config import settings
+from app.core.sanitizer import scrub_secrets
 from app.services.ai.retry_manager import (
     ErrorClassifier,
     FailureType,
@@ -24,7 +25,7 @@ T = TypeVar("T", bound=BaseModel)
 
 class OpenRouterException(Exception):
     def __init__(self, message: str, failure_type: FailureType, status_code: Optional[int] = None):
-        super().__init__(message)
+        super().__init__(scrub_secrets(str(message)))
         self.failure_type = failure_type
         self.status_code = status_code
 
@@ -122,7 +123,14 @@ class OpenRouterClient:
                         status_code=200,
                     )
 
-                raw_text = choices[0].get("message", {}).get("content", "")
+                raw_content = choices[0].get("message", {}).get("content", "")
+                if isinstance(raw_content, list):
+                    raw_text = "".join(
+                        part.get("text", "") if isinstance(part, dict) else str(part)
+                        for part in raw_content
+                    )
+                else:
+                    raw_text = raw_content or ""
                 
                 parsed_schema_obj = None
                 if schema is not None:

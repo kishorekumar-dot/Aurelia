@@ -2,22 +2,100 @@ import os
 import bcrypt
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.database.database import engine, Base, SessionLocal
-from app.database.models import User, Rule, PolicySnapshot, Document, Review, Finding, Evidence, Decision
+from app.database.models import User, Rule, PolicySnapshot, Document, Review, Finding, Evidence, Decision, Institution
+
+def ensure_admin_account():
+    """Create the administrator account when it is missing.
+
+    Local development uses the documented demo administrator. Production creates
+    the account only when ADMIN_EMAIL and ADMIN_PASSWORD are configured.
+    """
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        email = (settings.ADMIN_EMAIL or "admin@university.edu").strip().lower()
+        password = settings.ADMIN_PASSWORD or ("academic123" if settings.ENVIRONMENT != "production" else "")
+        if not password:
+            print("Admin account was not created: set ADMIN_EMAIL and ADMIN_PASSWORD.")
+            return
+        admin = db.query(User).filter(User.email == email).first()
+        if admin:
+            if (admin.role or "").lower() != "admin":
+                admin.role = "admin"
+                admin.approval_status = "APPROVED"
+                db.commit()
+            return
+        db.add(User(
+            username="admin",
+            email=email,
+            hashed_password=bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt(12)).decode("utf-8"),
+            role="admin",
+            full_name="System Administrator",
+            department="Academic Registry",
+            approval_status="APPROVED",
+            is_active=True,
+        ))
+        db.commit()
+        print(f"Administrator account ready: {email}")
+    finally:
+        db.close()
+
 
 def seed_db():
+    ensure_admin_account()
+    if settings.ENVIRONMENT == "production":
+        print("Production environment detected: skipping demo seed accounts.")
+        return
+
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
 
     try:
+        # 1. Ensure default institution exists
+        inst = db.query(Institution).filter(Institution.code == "CAM").first()
+        if not inst:
+            inst = Institution(
+                name="Cambridge Institute of Technology",
+                code="CAM",
+                domain="cambridge.edu",
+                created_at=datetime.utcnow(),
+            )
+            db.add(inst)
+            db.flush()
+
+        # 2. Ensure administrator exists
+        hashed_pw = bcrypt.hashpw(b"academic123", bcrypt.gensalt(12)).decode("utf-8")
+        admin = db.query(User).filter(User.email == "admin@university.edu").first()
+        if not admin:
+            admin = User(
+                username="admin",
+                email="admin@university.edu",
+                hashed_password=hashed_pw,
+                role="admin",
+                full_name="System Administrator",
+                department="Academic Registry & Computing",
+                institution_id=inst.id,
+                approval_status="APPROVED",
+                is_active=True,
+            )
+            db.add(admin)
+            db.flush()
+
         # Check if already seeded
         if db.query(User).filter(User.email == "dr.chen@cambridge.edu").first():
-            print("Database already seeded.")
+            # Update any unassigned users to institution
+            db.query(User).filter(User.institution_id.is_(None)).update({"institution_id": inst.id})
+            db.query(Rule).filter(Rule.title.like("%Sample%")).update({"is_demo": True})
+            db.query(Rule).filter(Rule.id.in_([1, 2])).update({"is_demo": True})
+            db.query(Document).filter(Document.filename.like("%sample%")).update({"is_demo": True})
+            db.commit()
+            print("Database already seeded. Updated institution assignments and demo flags.")
             return
 
         print("Seeding database with academic review data...")
 
-        hashed_pw = bcrypt.hashpw(b"academic123", bcrypt.gensalt(12)).decode("utf-8")
         lecturer = User(
             username="dr.chen",
             email="dr.chen@cambridge.edu",
@@ -25,9 +103,37 @@ def seed_db():
             role="lecturer",
             full_name="Dr. Evelyn Chen",
             department="Department of Computer Science & Technology",
+            institution_id=inst.id,
+            approval_status="APPROVED",
             is_active=True
         )
         db.add(lecturer)
+
+        student = User(
+            username="alex.rivera",
+            email="student@university.edu",
+            hashed_password=hashed_pw,
+            role="student",
+            full_name="Alex Rivera",
+            department="Department of Computer Science & Technology",
+            institution_id=inst.id,
+            approval_status="APPROVED",
+            is_active=True
+        )
+        db.add(student)
+
+        faculty_alias = User(
+            username="faculty",
+            email="faculty@university.edu",
+            hashed_password=hashed_pw,
+            role="lecturer",
+            full_name="Prof. Eleanor Vance",
+            department="Department of Computer Science",
+            institution_id=inst.id,
+            approval_status="APPROVED",
+            is_active=True
+        )
+        db.add(faculty_alias)
         db.flush()
 
         # 2. Create Rules & Policy Snapshots
@@ -92,196 +198,8 @@ def seed_db():
         db.add(snapshot2)
         db.flush()
 
-        # 3. Create Documents & Reviews
-        # Review 1: High score, Automatic approval
-        doc1 = Document(
-            filename="Thorne_Julian_SwarmConsensus2026.pdf",
-            content_type="application/pdf",
-            storage_path="uploads/Thorne_Julian_SwarmConsensus2026.pdf",
-            document_type="STUDENT_PAPER",
-            file_size_bytes=1420500
-        )
-        db.add(doc1)
-        db.flush()
-
-        review1 = Review(
-            reviewer_id=lecturer.id,
-            document_id=doc1.id,
-            rule_id=rule1.id,
-            policy_snapshot_id=snapshot1.id,
-            title="Adaptive Graph Neural Networks for Multi-Agent Consensus in Autonomous Swarms",
-            student_name="Julian Thorne",
-            status="COMPLETED",
-            current_stage="COMPLETED",
-            overall_score=88.4,
-            format_score=92.0,
-            content_score=87.5,
-            innovation_score=91.0,
-            consistency_score=84.0,
-            confidence_score=0.94,
-            routing_decision="AUTOMATIC",
-            summary="Exceptional research paper demonstrating robust GNN-based swarm consensus algorithms. Minor formatting adjustments required for Figure 4 caption.",
-            created_at=datetime.utcnow() - timedelta(days=2),
-            completed_at=datetime.utcnow() - timedelta(days=2, hours=-1)
-        )
-        db.add(review1)
-        db.flush()
-
-        f1_1 = Finding(
-            review_id=review1.id,
-            agent="format",
-            finding_code="F-01",
-            title="Non-compliant Figure Caption Typography",
-            severity="minor",
-            claim="Figure 4 caption uses sans-serif 9pt font instead of required 8pt italic serif font.",
-            quote="Figure 4: Scalability comparison between baseline Flooding protocol and AGNN-Consensus under high latency.",
-            location_page=5,
-            location_section="4.2 Scalability Benchmark",
-            evidence_sufficient=True,
-            confidence=0.92
-        )
-        db.add(f1_1)
-        db.flush()
-        db.add(Evidence(finding_id=f1_1.id, quote="Figure 4: Scalability comparison...", page_number=5, section_name="4.2 Scalability Benchmark", relevance_score=0.95))
-
-        f1_2 = Finding(
-            review_id=review1.id,
-            agent="content",
-            finding_code="F-02",
-            title="Missing Hyperparameter Tuning Ablation Study",
-            severity="major",
-            claim="Section 3.3 omits learning rate warmup schedule parameters for the GNN message passing layer.",
-            quote="We train the GNN for 200 epochs using Adam optimizer with weight decay set to 1e-4.",
-            location_page=4,
-            location_section="3.3 Model Architecture",
-            evidence_sufficient=True,
-            confidence=0.89
-        )
-        db.add(f1_2)
-        db.flush()
-        db.add(Evidence(finding_id=f1_2.id, quote="We train the GNN for 200 epochs...", page_number=4, section_name="3.3 Model Architecture", relevance_score=0.91))
-
-        # Review 2: Needs Lecturer Review
-        doc2 = Document(
-            filename="Vance_Sophia_EdgeLedgerVerification.pdf",
-            content_type="application/pdf",
-            storage_path="uploads/Vance_Sophia_EdgeLedgerVerification.pdf",
-            document_type="STUDENT_PAPER",
-            file_size_bytes=980400
-        )
-        db.add(doc2)
-        db.flush()
-
-        review2 = Review(
-            reviewer_id=lecturer.id,
-            document_id=doc2.id,
-            rule_id=rule1.id,
-            policy_snapshot_id=snapshot1.id,
-            title="Distributed Ledger Verification of Neural Network Weights in Edge Computing",
-            student_name="Sophia Vance",
-            status="COMPLETED",
-            current_stage="COMPLETED",
-            overall_score=71.8,
-            format_score=65.0,
-            content_score=72.0,
-            innovation_score=78.0,
-            consistency_score=74.0,
-            confidence_score=0.81,
-            routing_decision="LECTURER_REVIEW",
-            summary="Promising concept linking smart contracts to model weight verification, but lacks rigorous baseline comparison and omits mandatory Related Work section.",
-            created_at=datetime.utcnow() - timedelta(days=1),
-            completed_at=datetime.utcnow() - timedelta(days=1, hours=-1)
-        )
-        db.add(review2)
-        db.flush()
-
-        f2_1 = Finding(
-            review_id=review2.id,
-            agent="format",
-            finding_code="F-01",
-            title="Missing Mandatory Section: Related Work",
-            severity="critical",
-            claim="The manuscript entirely omits the required 'Related Work' section specified in ACM Master Thesis Policy v2.1.",
-            quote="Document structure skips directly from Section 1: Introduction to Section 2: Ledger Protocol Architecture.",
-            location_page=2,
-            location_section="Table of Contents",
-            evidence_sufficient=True,
-            confidence=0.98
-        )
-        db.add(f2_1)
-        db.flush()
-        db.add(Evidence(finding_id=f2_1.id, quote="Document structure skips directly...", page_number=2, section_name="Table of Contents", relevance_score=0.99))
-
-        f2_2 = Finding(
-            review_id=review2.id,
-            agent="content",
-            finding_code="F-02",
-            title="Unsubstantiated Performance Latency Claim",
-            severity="major",
-            claim="The claim of 'sub-millisecond transaction finality' lacks empirical benchmark logs or hardware testbed specification.",
-            quote="Our lightweight consensus achieves sub-millisecond finality on resource-constrained Raspberry Pi 4 nodes.",
-            location_page=6,
-            location_section="4.1 Performance Evaluation",
-            evidence_sufficient=True,
-            confidence=0.86
-        )
-        db.add(f2_2)
-        db.flush()
-        db.add(Evidence(finding_id=f2_2.id, quote="Our lightweight consensus achieves sub-millisecond...", page_number=6, section_name="4.1 Performance Evaluation", relevance_score=0.90))
-
-        # Review 3: High score
-        doc3 = Document(
-            filename="Sterling_Marcus_LatticeCrypt IoT.docx",
-            content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            storage_path="uploads/Sterling_Marcus_LatticeCrypt_IoT.docx",
-            document_type="STUDENT_PAPER",
-            file_size_bytes=2100000
-        )
-        db.add(doc3)
-        db.flush()
-
-        review3 = Review(
-            reviewer_id=lecturer.id,
-            document_id=doc3.id,
-            rule_id=rule2.id,
-            policy_snapshot_id=snapshot2.id,
-            title="Quantum-Resistant Lattice Cryptography for Medical IoT Sensor Networks",
-            student_name="Marcus Sterling",
-            status="COMPLETED",
-            current_stage="COMPLETED",
-            overall_score=93.2,
-            format_score=96.0,
-            content_score=92.0,
-            innovation_score=95.0,
-            consistency_score=91.0,
-            confidence_score=0.96,
-            routing_decision="AUTOMATIC",
-            summary="Outstanding submission. Demonstrates complete implementation of Kyber-512 key encapsulation on ARM Cortex-M4 microcontrollers.",
-            created_at=datetime.utcnow() - timedelta(hours=5),
-            completed_at=datetime.utcnow() - timedelta(hours=4)
-        )
-        db.add(review3)
-        db.flush()
-
-        f3_1 = Finding(
-            review_id=review3.id,
-            agent="innovation",
-            finding_code="F-01",
-            title="Novel Hardware Memory Footprint Optimization",
-            severity="info",
-            claim="Reduces NTT polynomial multiplication SRAM footprint by 34% compared to standard PQClean reference implementation.",
-            quote="By interleaving Montgomery reduction with butterfly operations, our implementation fits within 2.4 KB of SRAM.",
-            location_page=7,
-            location_section="5. Memory Benchmarks",
-            evidence_sufficient=True,
-            confidence=0.97
-        )
-        db.add(f3_1)
-        db.flush()
-        db.add(Evidence(finding_id=f3_1.id, quote="By interleaving Montgomery reduction...", page_number=7, section_name="5. Memory Benchmarks", relevance_score=0.97))
-
         db.commit()
-        print("Database seeding completed successfully.")
+        print("Database seeding completed successfully (clean ledger without sample documents).")
 
     except Exception as e:
         db.rollback()

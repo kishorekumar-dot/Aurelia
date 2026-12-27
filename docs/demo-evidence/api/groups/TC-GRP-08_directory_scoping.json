@@ -1,0 +1,31 @@
+{
+  "timestamp": "2026-10-22T16:51:29.849119+00:00",
+  "request": {
+    "method": "GET",
+    "path": "/api/groups/directory/students",
+    "payload": null
+  },
+  "response": {
+    "status_code": 200,
+    "body": [
+      {
+        "id": 4,
+        "username": "hacker",
+        "email": "hacker@evil.com",
+        "full_name": "Academic User",
+        "department": "Department of Computer Science",
+        "institution_id": 1,
+        "is_member": false
+      },
+      {
+        "id": 3,
+        "username": "student_alex",
+        "email": "student@university.edu",
+        "full_name": "Alex Rivera",
+        "department": "Computer Science & Technology",
+        "institution_id": 1,
+        "is_member": false
+      }
+    ]
+  }
+}

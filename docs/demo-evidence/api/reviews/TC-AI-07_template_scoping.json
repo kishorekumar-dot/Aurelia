@@ -1,0 +1,12 @@
+{
+  "timestamp": "2026-10-22T16:51:29.982315+00:00",
+  "request": {
+    "method": "GET",
+    "path": "/api/templates?scope=user",
+    "payload": null
+  },
+  "response": {
+    "status_code": 200,
+    "body": []
+  }
+}

@@ -68,11 +68,42 @@ def get_current_user(
 
     return user
 
+def lecturer_approval_status(user: User) -> str:
+    """Missing lecturer approval must never be treated as approved."""
+    stored = (getattr(user, "approval_status", None) or "").upper()
+    if stored:
+        return stored
+    return "PENDING" if (user.role or "").lower() == "lecturer" else "APPROVED"
+
+
+def require_approved_lecturer_workspace(user: User) -> None:
+    """Block pending or rejected lecturers from faculty workspace APIs."""
+    if (user.role or "").lower() != "lecturer":
+        return
+    status_val = lecturer_approval_status(user)
+    if status_val == "PENDING":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Lecturer account is pending administrator approval.",
+        )
+    if status_val == "REJECTED":
+        reason = getattr(user, "approval_reason", None) or "Contact system administrator."
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Lecturer access request was rejected: {reason}",
+        )
+    if status_val != "APPROVED":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Lecturer account is not approved for faculty workspace access.",
+        )
+
+
 def get_current_lecturer(
     current_user: User = Depends(get_current_user)
 ) -> User:
     """
-    Enforce that the current user has lecturer or admin role.
+    Enforce that the current user has lecturer or admin role, and is approved.
     """
     role = (current_user.role or "").lower()
     if role not in ["lecturer", "admin"]:
@@ -80,6 +111,8 @@ def get_current_lecturer(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access forbidden: This action requires faculty supervisor or administrator privileges."
         )
+
+    require_approved_lecturer_workspace(current_user)
     return current_user
 
 def get_current_admin(

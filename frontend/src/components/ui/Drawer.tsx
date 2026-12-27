@@ -34,6 +34,16 @@ export const Drawer: React.FC<DrawerProps> = ({
 
   if (!isOpen || !finding) return null;
 
+  const rawLocation = finding.location;
+  const drawerLocation = {
+    page: typeof rawLocation === 'object' && rawLocation !== null
+      ? (rawLocation as { page?: number }).page
+      : undefined,
+    section: typeof rawLocation === 'object' && rawLocation !== null
+      ? (rawLocation as { section?: string }).section
+      : (typeof rawLocation === 'string' ? rawLocation : undefined),
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       {/* Backdrop */}
@@ -74,8 +84,8 @@ export const Drawer: React.FC<DrawerProps> = ({
               <span className="text-xs text-slate-400 block mb-1">Document Location</span>
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
                 <FileText className="w-4 h-4 text-blue-400" />
-                <span>Page {finding.location?.page || 'N/A'}</span>
-                {finding.location?.section && <span className="text-slate-500">({finding.location.section})</span>}
+                <span>Page {drawerLocation.page ?? 'N/A'}</span>
+                {drawerLocation.section && <span className="text-slate-500">({drawerLocation.section})</span>}
               </div>
             </div>
 
@@ -88,15 +98,26 @@ export const Drawer: React.FC<DrawerProps> = ({
             </div>
           </div>
 
+          {/* Sufficiency / routing rationale (FR-14, FR-16) */}
+          {(finding.sufficiency || finding.decision) && (
+            <div className="p-4 rounded-xl bg-slate-950/40 border border-slate-800/80 space-y-1">
+              <span className="text-xs text-slate-400 block">Evidence sufficiency & routing</span>
+              <p className="text-slate-200 text-sm">
+                {finding.sufficiency ?? 'UNKNOWN'}
+                {finding.decision ? ` · ${finding.decision.replace(/_/g, ' ')}` : ''}
+              </p>
+            </div>
+          )}
+
           {/* Applicable Policy */}
-          {finding.policy_rule && (
+          {finding.recommendation && (
             <div className="p-5 rounded-xl bg-purple-950/20 border border-purple-900/30">
               <div className="flex items-center gap-2 mb-2 text-purple-300 font-semibold text-sm">
                 <Shield className="w-4 h-4 text-purple-400" />
-                <span>Applicable Policy Rule ({finding.policy_id})</span>
+                <span>Applicable Policy Rule ({finding.policy_id ?? 'n/a'})</span>
               </div>
               <p className="text-slate-300 text-sm leading-relaxed">
-                {finding.policy_rule}
+                {finding.recommendation}
               </p>
             </div>
           )}

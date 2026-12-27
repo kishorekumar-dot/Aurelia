@@ -1,5 +1,9 @@
 from typing import List, Dict, Any
 
+# Order of precedence used when two sources disagree (PRD FR-08).
+DEFAULT_HIERARCHY = ["LECTURER", "TEMPLATE", "COURSE", "PROGRAM", "DEPARTMENT", "INSTITUTION"]
+
+
 def resolve_policies(policies: List[Dict[str, Any]], hierarchy: List[str] = None) -> List[Dict[str, Any]]:
     """
     Resolves conflicting policies based on hierarchy.
@@ -7,8 +11,8 @@ def resolve_policies(policies: List[Dict[str, Any]], hierarchy: List[str] = None
     Lower index means higher priority.
     """
     if hierarchy is None:
-        hierarchy = ["LECTURER", "TEMPLATE", "COURSE", "PROGRAM", "DEPARTMENT", "INSTITUTION"]
-        
+        hierarchy = list(DEFAULT_HIERARCHY)
+
     # Group policies by requirement
     requirement_groups = {}
     for p in policies:
@@ -35,12 +39,14 @@ def resolve_policies(policies: List[Dict[str, Any]], hierarchy: List[str] = None
             return len(hierarchy)
             
         sorted_group = sorted(group, key=get_priority)
-        winner = sorted_group[0]
+        winner = dict(sorted_group[0])
         
         # We can add metadata about the conflict resolution
         winner["conflict_resolution"] = {
-            "competing_policies": [p.get("policy_id") for p in sorted_group[1:]],
-            "reason": f"Source '{winner.get('source')}' has higher priority."
+            "competing_policies": [
+                p.get("policy_id") or p.get("id") for p in sorted_group[1:]
+            ],
+            "reason": f"Source '{winner.get('source')}' has higher priority.",
         }
         resolved.append(winner)
         

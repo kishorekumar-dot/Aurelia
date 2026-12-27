@@ -17,6 +17,9 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         }
 
     async def dispatch(self, request: Request, call_next):
+        if not settings.RATE_LIMIT_ENABLED:
+            return await call_next(request)
+
         # Extract client IP (respecting X-Forwarded-For if behind a proxy)
         client_ip = request.headers.get("x-forwarded-for")
         if client_ip:
@@ -27,7 +30,10 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         method = request.method
         now = time.time()
-        window = 60.0  # 1-minute window
+        window = float(settings.RATE_LIMIT_WINDOW_SECONDS)
+        # Health checks must never be rate limited — uptime monitors poll them.
+        if path.endswith("/health"):
+            return await call_next(request)
 
         # Determine rate limit category and threshold
         category = "general"
@@ -40,13 +46,27 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
             category = "ai"
             limit = settings.RATE_LIMIT_AI_PER_MINUTE
 
+        # Key limiter on user_id for authenticated requests, falling back to IP only for unauthenticated ones (B2)
+        rate_key = client_ip
+        auth_header = request.headers.get("authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            try:
+                import jwt
+                token = auth_header.split(" ", 1)[1].strip()
+                payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM], options={"verify_signature": True})
+                user_id = payload.get("sub")
+                if user_id:
+                    rate_key = f"user:{user_id}"
+            except Exception:
+                pass
+
         # Clean old timestamps
-        history = self.requests[category][client_ip]
+        history = self.requests[category][rate_key]
         cutoff = now - window
         history[:] = [ts for ts in history if ts > cutoff]
 
         if len(history) >= limit:
-            retry_after = int(window - (now - history[0])) if history else 60
+            retry_after = int(window - (now - history[0])) if history else int(window)
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Rate limit exceeded. Too many requests, please slow down."},

@@ -11,6 +11,10 @@ export interface AuthUser {
   role: string;
   name: string;
   department: string;
+  institution_id?: number;
+  approval_status?: string;
+  approval_reason?: string;
+  applied_at?: string;
 }
 
 export function getToken(): string | null {
@@ -27,21 +31,32 @@ export function getAuthUser(): AuthUser | null {
   }
 }
 
+export function getApprovalStatus(): string {
+  const user = getAuthUser();
+  const stored = user?.approval_status?.toUpperCase();
+  if (stored) return stored;
+  // Missing status must not open the lecturer workspace.
+  return user?.role?.toUpperCase() === 'LECTURER' ? 'PENDING' : 'APPROVED';
+}
+
 export function isAuthenticated(): boolean {
   const token = getToken();
   if (!token) return false;
 
-  // Check JWT expiration without a full decode library (safe — we just inspect exp claim)
   try {
     const parts = token.split('.');
-    if (parts.length !== 3) return false;
+    if (parts.length !== 3) {
+      logout();
+      return false;
+    }
     const payload = JSON.parse(atob(parts[1]));
     if (payload.exp && Date.now() / 1000 > payload.exp) {
       logout();
       return false;
     }
-    return true;
+    return Boolean(payload.sub);
   } catch {
+    logout();
     return false;
   }
 }

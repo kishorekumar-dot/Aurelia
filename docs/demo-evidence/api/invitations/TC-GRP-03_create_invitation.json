@@ -1,0 +1,27 @@
+{
+  "timestamp": "2026-10-22T16:51:29.709694+00:00",
+  "request": {
+    "method": "POST",
+    "path": "/api/invitations",
+    "payload": {
+      "group_id": 1
+    }
+  },
+  "response": {
+    "status_code": 201,
+    "body": {
+      "id": 1,
+      "token": "[REDACTED_SECURE_VALUE]",
+      "invitation_url": "/register?invite=INZGnT7Gw99CMhDYyypbbtp2JJm3iyemUTSoMiH7iDk",
+      "institution_id": 1,
+      "institution_name": "Cambridge Institute of Technology",
+      "group_id": 1,
+      "group_name": "Distributed Systems Lab 2026",
+      "role": "student",
+      "expires_at": "2026-10-29T16:51:29.699864",
+      "max_uses": 5,
+      "used_count": 0,
+      "is_revoked": false
+    }
+  }
+}

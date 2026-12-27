@@ -2,27 +2,72 @@
 import { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AureliaHeader } from '../components/AureliaHeader';
+import { AuthorityBadge } from '../components/ui/StatusBadge';
+import { AUTHORITY_PRESENTATION, normalizeAuthority, type Authority } from '../types';
 import { api } from '../services/api';
 
 interface ApiFinding {
   id: number;
   claim: string;
   category: string;
+  claim_type?: string | null;
   severity: string;
-  location: { page?: number; section?: string } | null;
+  location: { page?: number; section?: string; element_id?: string } | string | null;
+  location_page?: number | null;
+  location_section?: string | null;
   status: string;
   authority: string;
-  recommendation: string;
-  evidence: { observation: string; value?: string; method: string; confidence: number; location?: string; source?: string }[];
+  sufficiency?: string | null;
+  decision?: string | null;
+  recommendation: string | null;
+  policy_id?: string | null;
+  confidence?: number;
+  evidence: {
+    observation?: string;
+    value?: string;
+    excerpt?: string | null;
+    method?: string;
+    confidence: number;
+    location?: unknown;
+    page?: number | null;
+    section?: string | null;
+    source?: string;
+  }[];
 }
 
 interface ApiReport {
-  review_id: number;
-  status: string;
-  metrics: { total: number; verified_automatic: number; needs_review: number; contradicted: number; approved: number; rejected: number };
+  report_type?: string;
+  generated_at?: string;
+  review?: {
+    id: number;
+    title: string;
+    student_name: string;
+    status: string;
+    version?: number;
+    is_published?: boolean;
+    published_at?: string | null;
+    lecturer_notes?: string | null;
+    summary?: string | null;
+  };
+  counts?: {
+    total: number;
+    verified_automatic: number;
+    qualified_ai: number;
+    needs_review: number;
+    insufficient_evidence: number;
+    contradicted: number;
+    decided: number;
+  };
+  analyzer_status?: Record<string, string> | null;
+  warnings?: string[];
+  document_stats?: Record<string, number | null> | null;
+  project_summary?: Record<string, unknown> | null;
   verified_findings: ApiFinding[];
-  review_findings: ApiFinding[];
+  qualified_findings?: ApiFinding[];
+  lecturer_judgement_findings?: ApiFinding[];
+  insufficient_findings?: ApiFinding[];
   contradicted_findings: ApiFinding[];
+  decided_findings?: ApiFinding[];
   all_findings: ApiFinding[];
 }
 
@@ -39,6 +84,8 @@ interface ApiReview {
   confidence_score?: number;
   routing_decision?: string;
   is_published?: boolean;
+  analyzer_status?: Record<string, string> | null;
+  warnings?: string[];
 }
 
 export default function Report() {
@@ -49,6 +96,7 @@ export default function Report() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'DOSSIER' | 'STUDENT_PREVIEW'>('DOSSIER');
   const [selectedFilter, setSelectedFilter] = useState<'ALL' | 'VERIFIED' | 'NEEDS_REVIEW' | 'CONTRADICTED' | 'APPROVED' | 'REJECTED'>('ALL');
+  const [selectedAuthorityFilter, setSelectedAuthorityFilter] = useState<'ALL' | Authority>('ALL');
   
   const [editingFindingId, setEditingFindingId] = useState<number | null>(null);
   const [editRecommendation, setEditRecommendation] = useState('');
@@ -91,7 +139,7 @@ export default function Report() {
 
   const handleStartEdit = (f: ApiFinding) => {
     setEditingFindingId(f.id);
-    setEditRecommendation(f.recommendation);
+    setEditRecommendation(f.recommendation ?? '');
     setEditSeverity(f.severity);
     setLecturerNote('');
   };
@@ -115,15 +163,18 @@ export default function Report() {
     } catch (e) { console.error(e); } finally { setActionLoading(false); }
   };
 
-  const handleExportDossier = () => {
-    if (!report) return;
-    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Aurelia_Lecturer_Dossier_REV${id}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportDossier = async (format: 'docx' | 'pdf' | 'json' = 'pdf') => {
+    if (!id) return;
+    setExporting(true);
+    try {
+      await api.exportLecturerReport(id, format);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Export failed');
+    } finally {
+      setExporting(false);
+    }
   };
 
   if (loading) {
@@ -149,47 +200,68 @@ export default function Report() {
     );
   }
 
-  const allFindings = report.all_findings;
+  const allFindings = report.all_findings ?? [];
+  const reportCounts = report.counts ?? {
+    total: allFindings.length,
+    verified_automatic: 0,
+    qualified_ai: 0,
+    needs_review: 0,
+    insufficient_evidence: 0,
+    contradicted: 0,
+    decided: 0,
+  };
   const filteredFindings = allFindings.filter((f) => {
+    if (selectedAuthorityFilter !== 'ALL' && normalizeAuthority(f.authority) !== selectedAuthorityFilter) {
+      return false;
+    }
     if (selectedFilter === 'ALL') return true;
-    if (selectedFilter === 'VERIFIED') return f.status === 'VERIFIED' && f.authority === 'AUTOMATIC';
-    if (selectedFilter === 'NEEDS_REVIEW') return f.authority === 'LECTURER' || f.authority === 'QUALIFIED_AI' || f.status === 'INSUFFICIENT';
+    if (selectedFilter === 'VERIFIED') return f.status === 'VERIFIED' && normalizeAuthority(f.authority) === 'AUTOMATIC';
+    if (selectedFilter === 'NEEDS_REVIEW') return normalizeAuthority(f.authority) === 'LECTURER' || normalizeAuthority(f.authority) === 'QUALIFIED_AI' || f.status === 'INSUFFICIENT';
     if (selectedFilter === 'CONTRADICTED') return f.status === 'CONTRADICTED';
-    if (selectedFilter === 'APPROVED') return f.status === 'APPROVED' || f.status === 'PUBLISHED';
-    if (selectedFilter === 'REJECTED') return f.status === 'REJECTED';
+    if (selectedFilter === 'APPROVED') return f.status === 'APPROVED' || f.status === 'PUBLISHED' || f.status === 'MODIFIED';
+    if (selectedFilter === 'REJECTED') return f.status === 'REJECTED' || f.status === 'FALSE_POSITIVE';
     return true;
   });
 
+  const authorityCounts = {
+    AUTOMATIC: allFindings.filter(f => normalizeAuthority(f.authority) === 'AUTOMATIC').length,
+    QUALIFIED_AI: allFindings.filter(f => normalizeAuthority(f.authority) === 'QUALIFIED_AI').length,
+    LECTURER: allFindings.filter(f => normalizeAuthority(f.authority) === 'LECTURER').length,
+  };
+
   const approvedCount = allFindings.filter(f => f.status === 'APPROVED' || f.status === 'PUBLISHED').length;
-  const isPublished = reviewMeta.status === 'PUBLISHED';
+  const isPublished = reviewMeta.status === 'PUBLISHED' || Boolean(reviewMeta.is_published);
+  const analyzerStatus = report.analyzer_status ?? reviewMeta.analyzer_status ?? null;
+  const analysisWarnings = report.warnings ?? reviewMeta.warnings ?? [];
 
   return (
-    <div className="min-h-screen bg-[#050508] text-[#E8E8EE] flex flex-col font-body">
+    <div className="min-h-screen bg-black text-white flex flex-col font-sans">
+      <div className="grain" aria-hidden="true" />
       <AureliaHeader />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 pt-28 pb-20 space-y-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 pt-24 pb-20 space-y-10 relative z-10">
         
         {/* Top Control Bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-[rgba(245,166,35,0.18)] pb-6">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-white/10 pb-6">
           <div>
-            <div className="flex items-center gap-3 mb-1">
-              <span className="font-mono text-xs text-[#F5A623] tracking-[0.24em] uppercase block">
-                Folio Evaluation Record #{reviewMeta.id}
-              </span>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="badge">
+                <span>Evaluation Record #{reviewMeta.id}</span>
+              </div>
               {isPublished ? (
-                <span className="font-mono text-[0.65rem] px-2 py-0.5 border border-[#22C55E]/40 text-[#22C55E] bg-[#22C55E]/10 uppercase tracking-widest">
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full border border-emerald-500/40 text-emerald-300 bg-emerald-500/10 uppercase tracking-wider font-mono">
                   PUBLISHED TO STUDENT
                 </span>
               ) : (
-                <span className="font-mono text-[0.65rem] px-2 py-0.5 border border-[#F5A623]/40 text-[#F5A623] bg-[#F5A623]/10 uppercase tracking-widest">
+                <span className="text-[10px] px-2.5 py-0.5 rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10 uppercase tracking-wider font-mono">
                   FACULTY AUDIT ACTIVE
                 </span>
               )}
             </div>
-            <h1 className="font-headline text-3xl md:text-4xl font-light text-white tracking-wide">
+            <h1 className="text-3xl md:text-4xl font-medium text-white tracking-tight">
               {reviewMeta.title}
             </h1>
-            <p className="text-xs font-mono text-[#8A8B98] mt-1.5">
+            <p className="text-xs text-[#9a9a9a] mt-1.5 font-mono">
               Candidate: <span className="text-white">{reviewMeta.student_name}</span>
             </p>
           </div>
@@ -203,10 +275,27 @@ export default function Report() {
             </Link>
 
             <button
-              onClick={handleExportDossier}
-              className="px-4 py-2.5 border border-white/15 text-xs font-headline tracking-[0.16em] uppercase text-[#9A9BA8] hover:text-white hover:border-white/40 transition-colors"
+              onClick={() => handleExportDossier('pdf')}
+              disabled={exporting}
+              className="px-4 py-2.5 border border-white/15 text-xs font-headline tracking-[0.16em] uppercase text-[#9A9BA8] hover:text-white hover:border-white/40 transition-colors disabled:opacity-50"
             >
-              Export Dossier JSON
+              {exporting ? 'Exporting…' : 'Export PDF'}
+            </button>
+
+            <button
+              onClick={() => handleExportDossier('docx')}
+              disabled={exporting}
+              className="px-4 py-2.5 border border-white/15 text-xs font-headline tracking-[0.16em] uppercase text-[#9A9BA8] hover:text-white hover:border-white/40 transition-colors disabled:opacity-50"
+            >
+              Export DOCX
+            </button>
+
+            <button
+              onClick={() => handleExportDossier('json')}
+              disabled={exporting}
+              className="px-4 py-2.5 border border-white/15 text-xs font-headline tracking-[0.16em] uppercase text-[#9A9BA8] hover:text-white hover:border-white/40 transition-colors disabled:opacity-50"
+            >
+              Export JSON
             </button>
 
             <button
@@ -250,6 +339,22 @@ export default function Report() {
         {/* TAB 1: LECTURER EVIDENCE DOSSIER */}
         {activeTab === 'DOSSIER' && (
           <div className="space-y-10">
+            <section className="mounted-document p-6 space-y-3">
+              <h2 className="text-sm uppercase tracking-wider text-white/50">Document interpretation</h2>
+              {report.project_summary ? (
+                <div className="space-y-2 text-sm text-white/80">
+                  <p><span className="text-white/45">Title: </span>{String(report.project_summary.title || reviewMeta.title)}</p>
+                  <p><span className="text-white/45">Problem: </span>{String(report.project_summary.problem || 'Not stated')}</p>
+                  <p><span className="text-white/45">Method: </span>{String(report.project_summary.methodology || 'Not stated')}</p>
+                  <p><span className="text-white/45">In plain language: </span>{String(report.project_summary.simple_explanation || 'Not stated')}</p>
+                </div>
+              ) : (
+                <p className="text-sm text-white/55">
+                  {analysisWarnings.find((warning) => warning.toLowerCase().includes('summary') || warning.toLowerCase().includes('ai'))
+                    || 'The document interpretation is not available yet.'}
+                </p>
+              )}
+            </section>
             {/* Header Strip with Scores & Routing Badge */}
             <div className="mounted-document p-8 space-y-6">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8 pb-6 border-b border-[rgba(245,166,35,0.18)]">
@@ -278,9 +383,66 @@ export default function Report() {
                     {reviewMeta.routing_decision === 'AUTOMATIC' ? 'LEVEL 3: AUTOMATIC PASS' : 'LEVEL 1: LECTURER AUDIT REQUIRED'}
                   </div>
                   <div className="mt-2 font-mono text-xs text-[#8A8B98]">
-                    {report.metrics.total} findings · {report.metrics.verified_automatic} auto-verified · {report.metrics.needs_review} needs review
+                    {reportCounts.total} findings · {authorityCounts.AUTOMATIC} automatic · {authorityCounts.QUALIFIED_AI} qualified AI · {authorityCounts.LECTURER} lecturer judgment
                   </div>
                 </div>
+              </div>
+
+              {/* Partial-failure visibility: which analyzers ran, and what could not be produced (NFR-02) */}
+              {(analysisWarnings.length > 0 || Object.values(analyzerStatus ?? {}).some(v => v === 'failed')) && (
+                <div className="p-4 border-l-2 border-[#F5A623] bg-[#F5A623]/5 space-y-2">
+                  <div className="font-headline text-[0.7rem] tracking-[0.18em] text-[#F5A623] uppercase">
+                    Analysis coverage notices
+                  </div>
+                  {analyzerStatus && (
+                    <div className="flex flex-wrap gap-2 font-mono text-[0.65rem]">
+                      {Object.entries(analyzerStatus).map(([scope, state]) => (
+                        <span
+                          key={scope}
+                          className={`px-2 py-0.5 border uppercase ${
+                            state === 'failed'
+                              ? 'border-red-500/40 text-red-400 bg-red-500/10'
+                              : state === 'ok'
+                                ? 'border-[#22C55E]/40 text-[#22C55E] bg-[#22C55E]/10'
+                                : 'border-white/10 text-[#8A8B98]'
+                          }`}
+                        >
+                          {scope}: {state.replace('_', ' ')}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {analysisWarnings.map((warning, idx) => (
+                    <p key={idx} className="text-xs font-light text-[#A4A5B6]">{warning}</p>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                <span className="font-mono text-xs text-[#8A8B98] mr-2">Authority:</span>
+                <button
+                  onClick={() => setSelectedAuthorityFilter('ALL')}
+                  className={`px-3 py-1 font-mono text-[0.68rem] uppercase tracking-wider border transition-colors ${
+                    selectedAuthorityFilter === 'ALL'
+                      ? 'border-[#F5A623] text-[#F5A623] bg-[#F5A623]/10'
+                      : 'border-white/10 text-[#8A8B98] hover:text-white'
+                  }`}
+                >
+                  All
+                </button>
+                {(['AUTOMATIC', 'QUALIFIED_AI', 'LECTURER'] as const).map((level) => (
+                  <button
+                    key={level}
+                    onClick={() => setSelectedAuthorityFilter(level)}
+                    className={`px-3 py-1 font-mono text-[0.68rem] uppercase tracking-wider border transition-colors ${
+                      selectedAuthorityFilter === level
+                        ? 'border-white/40 text-white bg-white/10'
+                        : 'border-white/10 text-[#8A8B98] hover:text-white'
+                    }`}
+                  >
+                    {AUTHORITY_PRESENTATION[level].label} ({authorityCounts[level]})
+                  </button>
+                ))}
               </div>
 
               {/* Filter Tabs for Findings */}
@@ -315,13 +477,19 @@ export default function Report() {
                   No findings match the selected filter. Try selecting "ALL" to see all findings.
                 </div>
               )}
-              {filteredFindings.map((f) => (
+              {filteredFindings.map((f) => {
+                const authority = normalizeAuthority(f.authority);
+                const authorityBorder =
+                  authority === 'AUTOMATIC' ? 'border-l-4 border-l-emerald-400' :
+                  authority === 'QUALIFIED_AI' ? 'border-l-4 border-l-cyan-400' :
+                  'border-l-4 border-l-amber-400';
+                return (
                 <div
                   key={f.id}
-                  className={`mounted-document p-8 space-y-6 relative overflow-hidden transition-all ${
-                    f.status === 'CONTRADICTED' ? 'border-l-4 border-l-[#EF4444]' :
-                    f.status === 'APPROVED' || f.status === 'PUBLISHED' ? 'border-l-4 border-l-[#22C55E]' :
-                    f.status === 'REJECTED' ? 'opacity-60 border-l-4 border-l-white/20' : ''
+                  className={`mounted-document p-8 space-y-6 relative overflow-hidden transition-all ${authorityBorder} ${
+                    f.status === 'CONTRADICTED' ? 'border-l-[#EF4444]' :
+                    f.status === 'APPROVED' || f.status === 'PUBLISHED' ? 'border-l-[#22C55E]' :
+                    f.status === 'REJECTED' ? 'opacity-60 border-l-white/20' : ''
                   }`}
                 >
                   {/* Top Finding Header */}
@@ -332,7 +500,13 @@ export default function Report() {
                       </span>
                       {f.location && (
                         <span className="text-[#8A8B98]">
-                          {f.location.section ? `${f.location.section}` : ''}{f.location.page ? ` · p.${f.location.page}` : ''}
+                          {typeof f.location === 'string'
+                            ? f.location
+                            : `${f.location.section ?? f.location_section ?? ''}${
+                                (f.location.page ?? f.location_page)
+                                  ? ` · p.${f.location.page ?? f.location_page}`
+                                  : ''
+                              }`}
                         </span>
                       )}
                       <span className={`uppercase px-2 py-0.5 border text-[0.65rem] ${
@@ -345,10 +519,7 @@ export default function Report() {
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <span className="font-mono text-[0.68rem] text-[#7B6CFF] tracking-wider uppercase">
-                        {f.authority === 'AUTOMATIC' ? 'LEVEL 3 · AUTOMATIC' :
-                         f.authority === 'QUALIFIED_AI' ? 'LEVEL 2 · QUALIFIED AI' : 'LEVEL 1 · LECTURER JUDGMENT'}
-                      </span>
+                      <AuthorityBadge authority={authority} showMeaning />
                       <span className={`font-mono text-[0.68rem] tracking-wider px-2.5 py-0.5 border uppercase ${
                         f.status === 'PUBLISHED' ? 'border-[#22C55E]/50 text-[#22C55E] bg-[#22C55E]/10' :
                         f.status === 'APPROVED' ? 'border-[#22C55E]/40 text-[#22C55E] bg-[#22C55E]/10' :
@@ -509,7 +680,8 @@ export default function Report() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
 
           </div>
@@ -548,7 +720,13 @@ export default function Report() {
                 <div key={item.id} className="mounted-document-subtle p-6 space-y-3">
                   <div className="flex items-center justify-between font-mono text-xs">
                     <span className="text-[#F5A623] font-medium">[{idx + 1}] {item.category}</span>
-                    {item.location && <span className="text-[#8A8B98]">{item.location.section}</span>}
+                    {item.location && (
+                      <span className="text-[#8A8B98]">
+                        {typeof item.location === 'string'
+                          ? item.location
+                          : item.location.section ?? item.location_section ?? ''}
+                      </span>
+                    )}
                   </div>
 
                   <div className="p-3 bg-[#070814] border-l-2 border-[#7B6CFF] text-xs space-y-1">

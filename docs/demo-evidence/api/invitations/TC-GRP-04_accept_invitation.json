@@ -1,0 +1,20 @@
+{
+  "timestamp": "2026-10-22T16:51:29.753658+00:00",
+  "request": {
+    "method": "GET",
+    "path": "/api/invitations/verify/INZGnT7Gw99CMhDYyypbbtp2JJm3iyemUTSoMiH7iDk",
+    "payload": null
+  },
+  "response": {
+    "status_code": 200,
+    "body": {
+      "valid": true,
+      "institution_name": "Cambridge Institute of Technology",
+      "institution_code": "CAM",
+      "group_id": 1,
+      "group_name": "Distributed Systems Lab 2026",
+      "role": "student",
+      "expires_at": "2026-10-29T16:51:29.699864"
+    }
+  }
+}

@@ -1,0 +1,51 @@
+# Exclude local environments & credentials
+.env*
+!.env.example
+*.key
+*.pem
+*.cert
+
+# Exclude Git & IDE metadata
+.git/
+.github/
+.vscode/
+.idea/
+
+# Exclude virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Exclude test files, test artifacts & documentation
+tests/
+testcases/
+sample_doc/
+sample_documents/
+test_evidence/
+doc/
+e2e_*.docx
+e2e_acceptance_report.json
+e2e_acceptance.db
+
+# Exclude database files & backups
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.sql
+*.tar.gz
+*.backup_*
+academic_review.db
+
+# Exclude local storage & uploads
+storage/
+uploads/
+/tmp/
+
+# Exclude frontend code
+frontend/
+node_modules/

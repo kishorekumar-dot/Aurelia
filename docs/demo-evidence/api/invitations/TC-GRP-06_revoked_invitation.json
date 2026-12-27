@@ -1,0 +1,16 @@
+{
+  "timestamp": "2026-10-22T16:51:29.797530+00:00",
+  "request": {
+    "method": "POST",
+    "path": "/api/invitations/1/revoke",
+    "payload": null
+  },
+  "response": {
+    "status_code": 200,
+    "body": {
+      "message": "Invitation revoked successfully.",
+      "id": 1,
+      "is_revoked": true
+    }
+  }
+}

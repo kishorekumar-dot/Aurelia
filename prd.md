@@ -1,6 +1,146 @@
 
 # Product Requirements Document (PRD)
 
+Product Requirements Document
+AcademicReview AI
+A Grounded Multi-Agent Framework for Hallucination-Resistant Automated Academic Report Evaluation
+
+Field	Details
+Document Version	1.0
+Date	23 December 2026
+Status	Draft for Review
+Based On	AcademicReview AI Research Paper (Kishore Kumar Sanapala et al.)
+1. Executive Summary
+AcademicReview AI is a hybrid, evidence-first academic report review automation system designed to reduce faculty grading workload while eliminating the critical failure modes of unconstrained Large Language Models (LLMs) in high-stakes university assessment. The system employs ephemeral multi-agent orchestration with six specialized Grok sub-bots under a central Orchestrator, combined with a five-layer grounded verification pipeline that enforces strict separation between deterministic checking and probabilistic reasoning.
+
+Core differentiators include:
+
+Lifecycle-bounded ephemeral agents that prevent state drift and context contamination.
+A provenance-indexed Structured Document Tree (SDT) enabling programmatic span verification.
+Zero-LLM bibliographic verification with epistemic neutrality (never falsely accusing unindexed sources of fabrication).
+A Human-in-the-Loop lecturer workspace that preserves exclusive faculty authority over all published feedback.
+2. Problem Statement
+Current State
+University lecturers routinely evaluate lengthy student project reports, capstone theses, and laboratory monographs. Manual review creates severe faculty bottlenecks, delays formative feedback, and introduces inter-rater inconsistency. While LLMs offer fluent generative critique, unconstrained application to long-form academic documents produces unacceptable epistemic risks:
+
+Fabricated textual quotes and misattributed passages
+Erroneous claims of missing sections when compliant content exists
+False accusations of fabricated citations (especially regional, institutional, or newly published works)
+Uncalibrated evaluative authority inducing lecturer automation bias
+Desired State
+A system that delivers accurate, fair, and hallucination-resistant automated assessment while ensuring lecturers retain exclusive publication authority and students receive only verified, faculty-approved feedback.
+
+3. Goals and Objectives
+3.1 Primary Goals
+Reduce Faculty Workload: Automate structural compliance, bibliographic verification, and initial semantic analysis while preserving human judgment on high-stakes decisions.
+Eliminate Hallucinations: Enforce fail-closed programmatic verification so that no ungrounded quote or false fabrication accusation reaches the lecturer.
+Preserve Fairness: Apply epistemic neutrality to bibliographic verification and prevent automation bias through authority-based routing and question-framed prompts.
+Enable Iterative Feedback: Support multi-version submission cycles with controlled publication of lecturer-approved feedback only.
+3.2 Success Metrics
+Quote Grounding Precision (P_quote) = 100% for surfaced presence claims (architecturally gated)
+False-Fabrication Accusation Rate (FFAR) = 0% on valid regional/unindexed references (by design)
+End-to-end Hallucination Rate (H_rate) significantly lower than monolithic LLM and chunk-RAG baselines
+Faculty Likert ratings ≥ 4/5 on evidence clarity, fairness, and actionability (N ≥ 15 lecturers)
+Inter-rater reliability Cohen’s κ ≥ 0.75 against gold labels
+4. Target Users and Personas
+4.1 Primary Users
+University Lecturers / Project Supervisors: Review student reports, approve/edit/reject AI findings, publish feedback. Require evidence-first interface with clickable SDT bounding-box provenance.
+Students (Undergraduate/Graduate): Upload report versions, receive only lecturer-approved published feedback. Never see raw unreviewed AI findings.
+4.2 Secondary Stakeholders
+Department Administrators: Configure institutional rubrics, formatting policies, and tolerances.
+IT / Platform Operators: Manage infrastructure scaling, bibliographic API caching, and audit log retention.
+5. Scope
+5.1 In Scope (MVP and Near-Term)
+PDF and DOCX ingestion with layout-aware parsing into Structured Document Tree (SDT)
+Zero-LLM formatting compliance checks (margins, fonts, headings, mandatory sections)
+Bibliographic cascade via GROBID + CrossRef / OpenAlex / Semantic Scholar / DOI with UNVERIFIABLE_EXTERNALLY state
+Document Claim Graph extraction and cross-chapter consistency analysis
+Fail-closed programmatic span verification and decoupled Generator–Verifier pipeline
+Authority-based routing of findings
+Dual-portal interface: Student Submission Portal and Lecturer Evidence-First Review Workspace
+Ephemeral multi-agent orchestration (Orchestrator + 6 specialized sub-bots)
+Immutable audit logging and Role-Based Access Control
+5.2 Out of Scope (Future Phases)
+Multimodal verification of diagrams, tables, and equations
+Longitudinal revision-cycle analytics and student improvement trajectories
+Discipline-adaptive Claim Graph ontologies for humanities, law, or creative disciplines
+Privacy-preserving federated calibration across institutions
+Full regulatory certification against FERPA/GDPR educational AI standards
+6. Functional Requirements
+6.1 Document Ingestion and Provenance (Layer 1)
+FR-1.1: Parse PDF using layout-aware engines (PyMuPDF, pdfplumber, Docling) preserving multi-column order, tables, and captions.
+FR-1.2: Parse DOCX natively via python-docx from OpenXML structures.
+FR-1.3: Emit Canonical Structured Document Tree with immutable node_id, page_number, bounding_box, and character_offsets for every heading, paragraph, table cell, figure caption, and bibliography entry.
+FR-1.4: Flag pages with OCR-confidence scores; restrict automated claims on low-confidence regions to manual review.
+6.2 Zero-LLM Deterministic Validation (Layer 2)
+FR-2.1: Perform policy-aware formatting compliance checks against institutional templates (margins, typography, line spacing, heading hierarchy, mandatory sections) with configurable tolerances.
+FR-2.2: Cross-match in-text citations against bibliography entries using regex and structured AST matchers to detect orphans and uncited entries.
+FR-2.3: Execute bibliographic API cascade (GROBID → CrossRef → OpenAlex → Semantic Scholar → DOI resolution) assigning MATCHED, METADATA_MISMATCH, or UNVERIFIABLE_EXTERNALLY states. Never label unindexed sources as fabricated.
+6.3 Grounded AI Analysis and Claim Graph (Layer 3)
+FR-3.1: Extract typed semantic entities (Objective, ResearchQuestion, Method, Dataset, Metric, Result, Conclusion) strictly anchored to SDT node_id spans.
+FR-3.2: Perform cross-chapter consistency analysis over linked typed node pairs rather than flat long-context prompting.
+6.4 Independent Verification and Routing (Layer 4)
+FR-4.1: Apply fail-closed programmatic span verification: discard any presence-claim whose verbatim quote does not exactly (or normalized) match the SDT span.
+FR-4.2: Enforce presence-versus-absence claim separation; cap absence claims at interpretive or lecturer-judgment authority unless full-section coverage is verified.
+FR-4.3: Run decoupled Generator–Verifier: independent verifier receives only (candidate_claim, programmatically_retrieved_span) with generator reasoning trace stripped; suppress CONTRADICTED findings.
+FR-4.4: Route surviving findings via Authority-Based Router into DETERMINISTIC_CHECK, AI_INTERPRETIVE_PROMPT (question-framed), or LECTURER_JUDGMENT_ONLY (collapsed drawer).
+6.5 Human-in-the-Loop Workspace (Layer 5)
+FR-5.1: Provide side-by-side rendered document and authority-routed findings; clicking a finding highlights the exact SDT bounding box.
+FR-5.2: Allow lecturers to approve, edit, reject, or mark findings as false positives with structured reason codes; all actions logged immutably.
+FR-5.3: Students may upload sequential versions but can access only lecturer-approved published feedback. Raw AI findings are never exposed.
+6.6 Multi-Agent Orchestration
+FR-6.1: Orchestrator Bot dynamically coordinates six specialized ephemeral Grok sub-bots: Requirements Analyst, Architecture Designer, Hallucination Mitigation Expert, Technical Critic, Implementation Planner, Accuracy Validator.
+FR-6.2: Each sub-bot receives minimal task-scoped context, returns structured JSON artifact, and is terminated immediately upon incorporation to prevent state drift and context contamination.
+7. Non-Functional Requirements
+NFR-1 Performance: End-to-end asynchronous review latency suitable for typical 15–80 page reports; elastic worker scaling (Celery/Dramatiq) during peak submission periods.
+NFR-2 Reliability: Deterministic layers produce identical outputs for identical inputs. Zero idle-agent compliance rate for ephemeral orchestration.
+NFR-3 Security & Privacy: RBAC enforcing strict faculty/student separation. Append-only immutable audit log. Compliance considerations for FERPA/GDPR.
+NFR-4 Scalability: Support concurrent reviews via Redis-backed queues and S3-compatible object storage. Bibliographic API rate-limit handling with caching.
+NFR-5 Auditability: Every ingestion, verification verdict, lecturer action, and publication event recorded with full provenance for grade-appeal defensibility.
+NFR-6 Usability: Evidence-first interface with clickable provenance reduces automation bias. Question-framed AI prompts promote active verification.
+8. System Architecture Overview
+AcademicReview AI is structured around four architectural pillars:
+
+RAG Knowledge Base and Provenance Store: Institutional rubrics, formatting policies, and SDT/Claim Graph indexed in PostgreSQL + pgvector.
+Orchestrator Bot: Central controller for task decomposition, context isolation, and ephemeral sub-bot lifecycle management.
+Ephemeral Specialized Grok Sub-Bots: Six domain-specialized bots invoked on demand and terminated immediately.
+Evidence-First Review Interface and HITL Workspace: Dual portals under RBAC with immutable decision audit log.
+Technology Stack:
+
+Frontend: Next.js, React, TypeScript
+Backend: FastAPI, PostgreSQL, Redis, Celery/Dramatiq, S3-compatible storage
+Document Processing: PyMuPDF, pdfplumber, Docling, python-docx, GROBID
+Language Models: Specialized Grok models with low-temperature decoding for verification
+9. Key User Workflows
+9.1 Student Submission Workflow
+Student uploads Capstone_Report_v1.pdf via Student Portal.
+System ingests document, builds SDT, runs deterministic and grounded analysis layers.
+Student receives notification when lecturer publishes feedback; can download approved comments and upload v2.
+9.2 Lecturer Review Workflow
+Lecturer opens Evidence-First Workspace showing rendered PDF side-by-side with routed findings.
+Clicks finding to highlight exact bounding box; reviews deterministic checks, interpretive prompts, and collapsed judgment drawers.
+Approves, edits, rejects, or marks false positives; publishes selected feedback for student visibility.
+10. Implementation Phases
+Phase 1 — Foundation: Deterministic PDF/DOCX parsers emitting SDT; PostgreSQL schemas, RBAC, audit log, institutional RAG store.
+Phase 2 — Core Agents and Deterministic Engine: Layer 2 validators, bibliographic cascade, Orchestrator Bot with ephemeral sub-bot lifecycle.
+Phase 3 — Integration & Verification: Claim Graph extraction, fail-closed span verification, decoupled verifier, Authority Router, dual portals.
+Phase 4 — Optimization & Deployment: Worker concurrency benchmarking, Redis caching, faculty pilot evaluation, threshold calibration.
+11. Risks, Limitations, and Mitigations
+Risk	Impact	Mitigation
+OCR / complex layout degradation	Reduced extraction fidelity; potential missed content	OCR-confidence flags force manual review; no automated claims on low-confidence regions
+Bibliographic API coverage gaps	Incomplete grey literature / regional theses	Neutral UNVERIFIABLE_EXTERNALLY state; never false fabrication accusations; Redis caching
+Computational latency of multi-step verification	Higher per-document cost than single-pass LLM	Elastic Celery/Dramatiq workers; asynchronous queues; peak-week scaling
+Automation bias among lecturers	Uncritical acceptance of AI findings	Question-framed prompts; collapsed judgment drawers; clickable provenance; exclusive publication gate
+Disciplinary generalization	STEM-oriented claim ontology may not fit other fields	Domain-specific adaptation planned for future phases; configurable rubrics
+12. Ethical Considerations
+Automated academic evaluation directly influences student grades, progression, and potential misconduct inquiries. AcademicReview AI embeds structural safeguards:
+
+Epistemic Neutrality: Zero-LLM bibliographic cascade never labels externally unresolvable citations as fabricated.
+Anti-Automation-Bias Design: Question-framed prompts, collapsed manual-check drawers, and visual provenance promote active faculty verification.
+Controlled Publication: Students see only lecturer-approved feedback; raw AI outputs remain internal.
+Immutable Audit Trail: Full defensibility for grade appeals under RBAC.
+
+
 **Product:** AURELIA  
 **Full name:** Academic Unified Review Engine for Lecturer-Informed Assessment  
 **Document type:** Product Requirements Document  

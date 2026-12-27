@@ -1,0 +1,16 @@
+{
+  "timestamp": "2026-10-22T16:51:29.572731+00:00",
+  "request": {
+    "method": "POST",
+    "path": "/api/admin/lecturer-applications/5/approve",
+    "payload": null
+  },
+  "response": {
+    "status_code": 200,
+    "body": {
+      "message": "Lecturer application for Academic User approved successfully.",
+      "user_id": 5,
+      "approval_status": "APPROVED"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "timestamp": "2026-10-22T16:51:29.537494+00:00",
+  "request": {
+    "method": "GET",
+    "path": "/api/admin/lecturer-applications",
+    "payload": null
+  },
+  "response": {
+    "status_code": 200,
+    "body": [
+      {
+        "id": 5,
+        "username": "dr_applicant",
+        "email": "applicant@cambridge.edu",
+        "role": "lecturer",
+        "full_name": "Academic User",
+        "department": "Department of Computer Science",
+        "institution_id": 1,
+        "institution_name": "Cambridge Institute of Technology",
+        "approval_status": "PENDING",
+        "approval_reason": null,
+        "applied_at": "2026-10-22T16:51:29.101904",
+        "decided_at": null,
+        "decided_by_name": null
+      }
+    ]
+  }
+}

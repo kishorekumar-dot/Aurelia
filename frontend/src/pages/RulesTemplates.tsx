@@ -60,13 +60,14 @@ export default function RulesTemplates() {
       if (serverRules && serverRules.length > 0) {
         const primary = serverRules[0];
         setActiveSchemaTitle(`${primary.title} (v${primary.version || '1.0'})`);
-        if (primary.active_policy?.checklists && primary.active_policy.checklists.length > 0) {
-          const loadedStipulations: RuleStipulation[] = primary.active_policy.checklists.map((c: string, idx: number) => ({
+        const checklists = primary.active_policy?.checklists;
+        if (checklists && checklists.length > 0) {
+          const loadedStipulations: RuleStipulation[] = checklists.map((c: string, idx: number) => ({
             code: `RUL-POL-0${idx + 1}`,
             category: 'Departmental Verification',
             statement: c,
             obligation: 'MUST',
-            weight: Math.round(100 / primary.active_policy.checklists.length),
+            weight: Math.round(100 / checklists.length),
           }));
           setRules(loadedStipulations);
         }
@@ -131,21 +132,22 @@ export default function RulesTemplates() {
   };
 
   return (
-    <div className="min-h-screen bg-[#050508] text-[#E8E8EE] flex flex-col font-body">
+    <div className="min-h-screen bg-black text-white flex flex-col font-sans">
+      <div className="grain" aria-hidden="true" />
       <AureliaHeader />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 pt-28 pb-16 space-y-12">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-6 pt-24 pb-16 space-y-12 relative z-10">
         {/* Header */}
-        <div className="border-b border-[rgba(245,166,35,0.18)] pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="border-b border-white/10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <span className="font-mono text-xs text-[#F5A623] tracking-[0.24em] uppercase block mb-1">
-              Institutional Governance
-            </span>
-            <h1 className="font-headline text-3xl md:text-4xl font-light text-white tracking-wide">
+            <div className="badge mb-2">
+              <span>Institutional Governance</span>
+            </div>
+            <h1 className="text-3xl md:text-4xl font-medium text-white tracking-tight">
               Rules & Adaptive Policy Engine
             </h1>
           </div>
-          <p className="font-headline text-xs text-[#8A8B98] tracking-[0.16em] uppercase">
+          <p className="text-xs text-[#9a9a9a] font-mono">
             Active Schema: {activeSchemaTitle}
           </p>
         </div>
